@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { API, useAuth } from '@/App';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,8 @@ import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { 
-  Mic, MicOff, ArrowLeft, Sparkles, Music, AlertCircle, Loader2, Code, Square
+  Mic, MicOff, ArrowLeft, Sparkles, Music, AlertCircle, Loader2, Code, Square,
+  CheckCircle, RefreshCw, ChevronRight, AlertTriangle
 } from 'lucide-react';
 
 const HumPage = () => {
@@ -19,6 +20,11 @@ const HumPage = () => {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [activeTab, setActiveTab] = useState('record');
+  
+  // Selection list state
+  const [showSelectionList, setShowSelectionList] = useState(false);
+  const [alternatives, setAlternatives] = useState([]);
+  const [selectedSong, setSelectedSong] = useState(null);
   
   // Audio recording state
   const [isRecording, setIsRecording] = useState(false);
@@ -88,7 +94,6 @@ const HumPage = () => {
 
     setTranscribing(true);
     try {
-      // First, transcribe the audio
       const formData = new FormData();
       formData.append('file', audioBlob, 'recording.webm');
 
@@ -107,8 +112,7 @@ const HumPage = () => {
         humDescription = 'A hummed melody with unclear words';
       }
 
-      // Now identify the song
-      await identifySong(humDescription);
+      await identifySongWithAlternatives(humDescription);
 
     } catch (error) {
       console.error('Transcription error:', error);
@@ -118,49 +122,85 @@ const HumPage = () => {
     }
   };
 
-  const identifySong = async (melodyDescription) => {
+  const identifySongWithAlternatives = async (melodyDescription) => {
     if (!melodyDescription?.trim()) {
       toast.error('Please describe the melody first');
       return;
     }
 
-    if (!devMode && (user?.credits || 0) <= 0) {
-      toast.error('No credits remaining. Please purchase more.');
-      navigate('/pricing');
-      return;
-    }
-
     setLoading(true);
+    setShowSelectionList(false);
+    setAlternatives([]);
+    
     try {
-      // Use demo endpoint if not logged in
-      const endpoint = user ? '/songs/identify' : '/songs/identify-demo';
       const response = await axios.post(
-        `${API}${endpoint}`,
+        `${API}/songs/identify-with-alternatives`,
         { description: melodyDescription.trim() },
         { withCredentials: true }
       );
-      setResult(response.data);
-      if (user) await refreshUser();
-      toast.success('Song identified!');
+      
+      const data = response.data;
+      
+      if (data.needs_confirmation) {
+        // Confidence < 80%, show selection list
+        setShowSelectionList(true);
+        setAlternatives([data.primary_match, ...data.alternatives]);
+        setSelectedSong(data.primary_match);
+        toast.info('Multiple matches found. Please select the correct song.');
+      } else {
+        // High confidence match
+        setResult(data.primary_match);
+        setSelectedSong(data.primary_match);
+        if (user) await refreshUser();
+        toast.success('Song identified with high confidence!');
+      }
     } catch (error) {
       console.error('Identify error:', error);
-      if (error.response?.status === 402) {
-        toast.error('Insufficient credits. Please purchase more.');
-        navigate('/pricing');
-      } else {
-        toast.error(error.response?.data?.detail || 'Failed to identify song');
-      }
+      toast.error(error.response?.data?.detail || 'Failed to identify song');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleIdentify = () => identifySong(description);
+  const confirmSelection = async (song) => {
+    setSelectedSong(song);
+    setResult(song);
+    setShowSelectionList(false);
+    
+    try {
+      await axios.post(
+        `${API}/songs/confirm-selection?song_id=${song.song_id}`,
+        {},
+        { withCredentials: true }
+      );
+      toast.success(`Confirmed: ${song.title} by ${song.artist}`);
+    } catch (error) {
+      console.error('Confirm error:', error);
+    }
+  };
+
+  const handleTryAgain = () => {
+    setShowSelectionList(false);
+    setAlternatives([]);
+    setResult(null);
+    setSelectedSong(null);
+    setDescription('');
+    setAudioBlob(null);
+    setRecordingTime(0);
+  };
+
+  const handleIdentify = () => identifySongWithAlternatives(description);
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const getConfidenceColor = (confidence) => {
+    if (confidence >= 80) return 'text-success';
+    if (confidence >= 50) return 'text-amber-400';
+    return 'text-destructive';
   };
 
   const exampleDescriptions = [
@@ -223,7 +263,94 @@ const HumPage = () => {
           </p>
         </motion.div>
 
-        {!result ? (
+        {/* Selection List - Show when confidence < 80% */}
+        <AnimatePresence>
+          {showSelectionList && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+            >
+              <Card className="glass p-8 mb-8">
+                <div className="flex items-center gap-3 mb-6">
+                  <AlertTriangle className="w-6 h-6 text-amber-400" />
+                  <div>
+                    <h2 className="font-heading font-semibold text-xl">Multiple Matches Found</h2>
+                    <p className="text-sm text-muted-foreground">
+                      We found several possible matches. Please select the correct song:
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {alternatives.map((song, index) => (
+                    <motion.div
+                      key={song.song_id}
+                      initial={{ opacity: 0, x: -20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: index * 0.1 }}
+                      onClick={() => confirmSelection(song)}
+                      className={`p-4 rounded-xl cursor-pointer transition-all ${
+                        selectedSong?.song_id === song.song_id 
+                          ? 'bg-primary/20 border-2 border-primary' 
+                          : 'bg-surface hover:bg-surface-highlight border-2 border-transparent'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center">
+                            <Music className="w-6 h-6 text-white" />
+                          </div>
+                          <div>
+                            <h3 className="font-semibold">{song.title}</h3>
+                            <p className="text-sm text-muted-foreground">{song.artist}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="text-right">
+                            <span className={`font-mono font-bold ${getConfidenceColor(song.confidence)}`}>
+                              {Math.round(song.confidence)}%
+                            </span>
+                            <p className="text-xs text-muted-foreground">confidence</p>
+                          </div>
+                          {selectedSong?.song_id === song.song_id && (
+                            <CheckCircle className="w-6 h-6 text-primary" />
+                          )}
+                        </div>
+                      </div>
+                      <p className="mt-3 text-sm text-muted-foreground line-clamp-2">
+                        {song.lyrics}
+                      </p>
+                    </motion.div>
+                  ))}
+                </div>
+
+                <div className="flex gap-4 mt-6">
+                  <Button
+                    data-testid="confirm-selection-btn"
+                    onClick={() => selectedSong && confirmSelection(selectedSong)}
+                    disabled={!selectedSong}
+                    className="flex-1 bg-gradient-to-r from-primary to-accent hover:opacity-90 rounded-full"
+                  >
+                    <CheckCircle className="w-5 h-5 mr-2" />
+                    Confirm Selection
+                  </Button>
+                  <Button
+                    data-testid="try-again-btn"
+                    variant="outline"
+                    onClick={handleTryAgain}
+                    className="border-white/20 hover:bg-white/5 rounded-full"
+                  >
+                    <RefreshCw className="w-5 h-5 mr-2" />
+                    None of These / Try Again
+                  </Button>
+                </div>
+              </Card>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {!result && !showSelectionList ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -308,7 +435,7 @@ const HumPage = () => {
                         ) : (
                           <>
                             <Sparkles className="w-5 h-5 mr-2" />
-                            Identify Song {!devMode && user && '(1 credit)'}
+                            Identify Song
                           </>
                         )}
                       </Button>
@@ -370,7 +497,7 @@ const HumPage = () => {
                     ) : (
                       <>
                         <Sparkles className="w-5 h-5 mr-2" />
-                        Identify Song {!devMode && user && '(1 credit)'}
+                        Identify Song
                       </>
                     )}
                   </Button>
@@ -385,7 +512,7 @@ const HumPage = () => {
               )}
             </Card>
           </motion.div>
-        ) : (
+        ) : result && !showSelectionList ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -395,18 +522,26 @@ const HumPage = () => {
                 <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center">
                   <Music className="w-8 h-8 text-white" />
                 </div>
-                <div>
-                  <h2 className="font-heading font-bold text-2xl">{result.title}</h2>
+                <div className="flex-1">
+                  <div className="flex items-center gap-3">
+                    <h2 className="font-heading font-bold text-2xl">{result.title}</h2>
+                    {result.confidence && (
+                      <span className={`text-sm font-mono ${getConfidenceColor(result.confidence)}`}>
+                        {Math.round(result.confidence)}% match
+                      </span>
+                    )}
+                  </div>
                   <p className="text-muted-foreground">{result.artist}</p>
                   {result.album && (
                     <p className="text-sm text-muted-foreground">Album: {result.album}</p>
                   )}
                 </div>
+                <CheckCircle className="w-8 h-8 text-success" />
               </div>
 
               <div className="bg-surface rounded-xl p-6 mb-6">
                 <h3 className="font-semibold mb-4">Song Description</h3>
-                <p className="text-muted-foreground whitespace-pre-line line-clamp-6">
+                <p className="text-muted-foreground whitespace-pre-line">
                   {result.lyrics}
                 </p>
               </div>
@@ -417,17 +552,13 @@ const HumPage = () => {
                   onClick={() => navigate(`/song/${result.song_id}`, { state: { song: result } })}
                   className="flex-1 bg-gradient-to-r from-primary to-accent hover:opacity-90 rounded-full"
                 >
+                  <ChevronRight className="w-5 h-5 mr-2" />
                   View Details & AI Sing Along
                 </Button>
                 <Button
                   data-testid="try-another-btn"
                   variant="outline"
-                  onClick={() => {
-                    setResult(null);
-                    setDescription('');
-                    setAudioBlob(null);
-                    setRecordingTime(0);
-                  }}
+                  onClick={handleTryAgain}
                   className="border-white/20 hover:bg-white/5 rounded-full"
                 >
                   Try Another
@@ -435,7 +566,7 @@ const HumPage = () => {
               </div>
             </Card>
           </motion.div>
-        )}
+        ) : null}
       </main>
     </div>
   );

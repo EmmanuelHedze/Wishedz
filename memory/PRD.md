@@ -123,3 +123,17 @@ Develop an app that streams Scandinavian news and radio/TV stations in English, 
 - Backend: 92.9% pass rate
 - Frontend: 90% pass rate  
 - Overall: 91% pass rate
+
+---
+## Update: Feb 21, 2026 (Session 2)
+
+### New Feature: Share Station
+- **Share Modal** with station preview card
+- **Social Media Integration**:
+  - Copy Link to clipboard
+  - Twitter/X sharing
+  - Facebook sharing  
+  - WhatsApp sharing
+  - Native share API (mobile)
+- **Auto-generated share text** with emoji and station info
+- **Shareable URLs** for viral distribution

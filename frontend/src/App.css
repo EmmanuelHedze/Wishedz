@@ -394,10 +394,40 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text-muted);
 }
 
-.favorite-btn {
+.station-actions {
   position: absolute;
   top: 1.25rem;
   right: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.share-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+  border: none;
+  border-radius: 50%;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  opacity: 0;
+}
+
+.station-card:hover .share-btn {
+  opacity: 1;
+}
+
+.share-btn:hover {
+  color: var(--primary);
+  background: rgba(56, 189, 248, 0.2);
+}
+
+.favorite-btn {
   width: 36px;
   height: 36px;
   display: flex;

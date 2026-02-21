@@ -1102,6 +1102,7 @@ const AppContent = () => {
                 currentStation={currentStation}
                 isPlaying={isPlaying}
                 onToggleFavorite={handleToggleFavorite}
+                onShare={handleShare}
               />
             } 
           />
@@ -1139,6 +1140,12 @@ const AppContent = () => {
         onClose={() => setShowTranslation(false)}
         station={currentStation}
         userSettings={userSettings}
+      />
+
+      <ShareModal
+        isOpen={showShare}
+        onClose={() => setShowShare(false)}
+        station={shareStation}
       />
     </div>
   );

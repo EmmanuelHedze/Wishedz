@@ -44,6 +44,9 @@ Build an app that identifies humming songs, search and provide the lyrics to sup
 - [x] **DEV_MODE** - Developer testing mode bypassing login & payments
 - [x] **Demo endpoints** - /songs/identify-demo, /songs/search-demo work without auth
 - [x] **Audio transcription** - Whisper integration for humming analysis
+- [x] **NEW: /songs/identify-with-alternatives** - Confidence scoring with alternatives
+- [x] **NEW: Mock Data Sandbox** - USE_MOCK_DATA=true bypasses API costs entirely
+- [x] **NEW: /songs/confirm-selection** - User confirms correct song for sync
 
 ### Frontend Pages
 - [x] Landing page with hero section + Dev Mode banner
@@ -56,6 +59,15 @@ Build an app that identifies humming songs, search and provide the lyrics to sup
 - [x] Pricing page with 3 packages
 - [x] Payment success/failure handling
 - [x] **All pages accessible in dev mode without login**
+- [x] **NEW: Selection List UI** - Shows top 3-5 matches when confidence < 80%
+- [x] **NEW: Confirm Selection button** - User picks correct song for sing-along sync
+- [x] **NEW: Try Again button** - Resets form if none of the options are correct
+
+### Developer Sandbox Configuration
+```env
+DEV_MODE=true        # Bypass login/credits requirement
+USE_MOCK_DATA=true   # Use mock data, avoid API costs entirely
+```
 
 ### Design System
 - Electric Karaoke theme (Midnight Velvet)

@@ -723,6 +723,32 @@ async def identify_song(body: HumRequest, user: User = Depends(require_credits))
 @api_router.post("/songs/search-demo", response_model=SongResponse)
 async def search_lyrics_demo(body: LyricsSearchRequest, request: Request, user: Optional[User] = Depends(get_optional_user)):
     """Search for lyrics - works without auth for demo"""
+    
+    # Use mock data in developer sandbox mode
+    if USE_MOCK_DATA:
+        matches = get_mock_matches(body.query)
+        if matches:
+            m = matches[0]
+            return SongResponse(
+                song_id=m["song_id"],
+                title=m["title"],
+                artist=m["artist"],
+                album=m["album"],
+                language=m["language"],
+                lyrics=m["lyrics"],
+                is_favorite=False
+            )
+        # Default mock response
+        return SongResponse(
+            song_id=f"mock_{uuid.uuid4().hex[:12]}",
+            title="Unknown Song",
+            artist="Unknown Artist",
+            album=None,
+            language=body.language,
+            lyrics="Could not find the song. Please try a different search query.",
+            is_favorite=False
+        )
+    
     from emergentintegrations.llm.chat import LlmChat, UserMessage
     
     try:

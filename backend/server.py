@@ -318,7 +318,11 @@ async def login(credentials: UserLogin):
 
 @app.get("/api/auth/me")
 async def get_current_user(user_id: str = Depends(verify_token)):
-    user = await db.users.find_one({"_id": ObjectId(user_id)})
+    # Fetch only needed fields (optimized query)
+    user = await db.users.find_one(
+        {"_id": ObjectId(user_id)},
+        {"_id": 1, "email": 1, "name": 1, "subscription_tier": 1, "voice_profiles": 1}
+    )
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     

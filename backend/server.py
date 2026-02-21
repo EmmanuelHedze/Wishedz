@@ -220,7 +220,6 @@ async def shutdown_db_client():
     """Close MongoDB connection on shutdown"""
     client.close()
     print("✓ MongoDB connection closed")
-    print("✓ MongoDB connection closed")
 
 # Routes
 

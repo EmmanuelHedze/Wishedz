@@ -388,6 +388,12 @@ def main():
     # Test demo endpoints
     tester.test_demo_endpoints()
     
+    # NEW FEATURE TESTS
+    print("\n🆕 NEW FEATURE TESTS")
+    tester.test_identify_with_alternatives_endpoint()
+    tester.test_confirm_selection_endpoint()
+    tester.test_mock_data_functionality()
+    
     # Test audio transcription
     print("\n🎤 AUDIO TRANSCRIPTION TESTS")
     tester.test_audio_transcribe_endpoint()

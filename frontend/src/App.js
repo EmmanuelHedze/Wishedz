@@ -970,6 +970,8 @@ const AppContent = () => {
   const [favorites, setFavorites] = useState([]);
   const [userSettings, setUserSettings] = useState(null);
   const [showTranslation, setShowTranslation] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const [shareStation, setShareStation] = useState(null);
 
   const deviceId = getDeviceId();
 

@@ -1,53 +1,1006 @@
-import { useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import axios from "axios";
+import { motion, AnimatePresence } from "framer-motion";
+import { 
+  Radio, Tv, Globe, Languages, Heart, Settings, Play, Pause, 
+  Volume2, VolumeX, Search, ChevronRight, Star, Sparkles,
+  Headphones, Music, Zap, Crown, Check, ArrowRight, Home as HomeIcon,
+  RefreshCw, X
+} from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+// Generate a unique device ID
+const getDeviceId = () => {
+  let deviceId = localStorage.getItem("nordic_device_id");
+  if (!deviceId) {
+    deviceId = "device_" + Math.random().toString(36).substr(2, 9);
+    localStorage.setItem("nordic_device_id", deviceId);
+  }
+  return deviceId;
+};
+
+const LANGUAGES = {
+  en: "English",
+  is: "Icelandic", 
+  kl: "Greenlandic",
+  fo: "Faroese",
+  sv: "Swedish",
+  da: "Danish",
+  no: "Norwegian"
+};
+
+// Sidebar Navigation
+const Sidebar = ({ currentPage, onNavigate }) => {
+  const navItems = [
+    { id: "home", icon: HomeIcon, label: "Home" },
+    { id: "browse", icon: Radio, label: "Browse" },
+    { id: "favorites", icon: Heart, label: "Favorites" },
+    { id: "premium", icon: Crown, label: "Premium" },
+    { id: "settings", icon: Settings, label: "Settings" }
+  ];
+
+  return (
+    <div className="sidebar" data-testid="sidebar-nav">
+      <div className="logo-container">
+        <div className="logo-icon">
+          <Sparkles className="w-6 h-6 text-primary" />
+        </div>
+      </div>
+      <nav className="sidebar-nav">
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => onNavigate(item.id)}
+            className={`nav-item ${currentPage === item.id ? "active" : ""}`}
+            data-testid={`nav-${item.id}`}
+          >
+            <item.icon className="w-5 h-5" />
+            <span className="nav-label">{item.label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+};
+
+// Audio Player Component
+const AudioPlayer = ({ station, isPlaying, onPlayPause, volume, onVolumeChange, onTranslate }) => {
+  const audioRef = useRef(null);
+  const [isMuted, setIsMuted] = useState(false);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = volume / 100;
+    }
+  }, [volume]);
+
+  useEffect(() => {
+    if (audioRef.current && station) {
+      if (isPlaying) {
+        audioRef.current.play().catch(e => console.log("Playback failed:", e));
+      } else {
+        audioRef.current.pause();
+      }
+    }
+  }, [isPlaying, station]);
+
+  const toggleMute = () => {
+    setIsMuted(!isMuted);
+    if (audioRef.current) {
+      audioRef.current.muted = !isMuted;
     }
   };
 
+  if (!station) return null;
+
+  return (
+    <motion.div 
+      className="player-bar"
+      initial={{ y: 100 }}
+      animate={{ y: 0 }}
+      data-testid="audio-player"
+    >
+      <audio 
+        ref={audioRef} 
+        src={station.url_resolved || station.url}
+        crossOrigin="anonymous"
+      />
+      
+      <div className="player-info">
+        <div className="player-artwork">
+          {station.favicon ? (
+            <img src={station.favicon} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <Radio className="w-6 h-6 text-primary" />
+          )}
+        </div>
+        <div className="player-details">
+          <h4 className="player-title">{station.name}</h4>
+          <p className="player-subtitle">{station.country || "Unknown"}</p>
+        </div>
+      </div>
+
+      <div className="player-controls">
+        <div className="visualizer">
+          {[...Array(5)].map((_, i) => (
+            <div 
+              key={i} 
+              className={`visualizer-bar ${isPlaying ? "animate" : ""}`}
+              style={{ animationDelay: `${i * 0.1}s` }}
+            />
+          ))}
+        </div>
+        
+        <button 
+          onClick={onPlayPause}
+          className="play-button"
+          data-testid="play-pause-btn"
+        >
+          {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-1" />}
+        </button>
+      </div>
+
+      <div className="player-actions">
+        <button 
+          onClick={onTranslate}
+          className="translate-btn"
+          data-testid="translate-btn"
+        >
+          <Languages className="w-5 h-5" />
+          <span>Translate</span>
+        </button>
+        
+        <div className="volume-control">
+          <button onClick={toggleMute} className="volume-btn">
+            {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+          </button>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={isMuted ? 0 : volume}
+            onChange={(e) => onVolumeChange(parseInt(e.target.value))}
+            className="volume-slider"
+            data-testid="volume-slider"
+          />
+        </div>
+      </div>
+    </motion.div>
+  );
+};
+
+// Station Card Component
+const StationCard = ({ station, onPlay, isFavorite, onToggleFavorite, isCurrentPlaying }) => {
+  return (
+    <motion.div 
+      className={`station-card ${isCurrentPlaying ? "playing" : ""}`}
+      whileHover={{ y: -4, scale: 1.02 }}
+      transition={{ duration: 0.2 }}
+      data-testid={`station-card-${station.stationuuid}`}
+    >
+      <div className="station-artwork">
+        {station.favicon ? (
+          <img src={station.favicon} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <div className="station-artwork-placeholder">
+            <Radio className="w-8 h-8 text-primary" />
+          </div>
+        )}
+        <button 
+          className="station-play-btn"
+          onClick={() => onPlay(station)}
+          data-testid={`play-station-${station.stationuuid}`}
+        >
+          {isCurrentPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-0.5" />}
+        </button>
+      </div>
+      
+      <div className="station-info">
+        <h3 className="station-name">{station.name}</h3>
+        <p className="station-meta">
+          {station.country && <span>{station.country}</span>}
+          {station.language && <span> • {station.language}</span>}
+        </p>
+        {station.tags && (
+          <div className="station-tags">
+            {station.tags.split(",").slice(0, 2).map((tag, i) => (
+              <span key={i} className="tag">{tag.trim()}</span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <button 
+        className={`favorite-btn ${isFavorite ? "active" : ""}`}
+        onClick={() => onToggleFavorite(station)}
+        data-testid={`favorite-${station.stationuuid}`}
+      >
+        <Heart className={`w-5 h-5 ${isFavorite ? "fill-current" : ""}`} />
+      </button>
+    </motion.div>
+  );
+};
+
+// Home Page
+const HomePage = ({ stations, loading, onPlay, currentStation, isPlaying, favorites, onToggleFavorite, userSettings }) => {
+  const featuredStations = stations.slice(0, 6);
+  const nordicStations = stations.filter(s => 
+    ["IS", "NO", "SE", "DK", "FI", "FO", "GL"].includes(s.countrycode)
+  ).slice(0, 8);
+
+  return (
+    <div className="page-content" data-testid="home-page">
+      {/* Hero Section */}
+      <div className="hero-section">
+        <div className="hero-bg" />
+        <div className="hero-content">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <h1 className="hero-title">
+              <span className="gradient-text">Nordic Stream</span>
+            </h1>
+            <p className="hero-subtitle">
+              Listen to radio stations from across Scandinavia and beyond. 
+              Real-time translations in 7 languages.
+            </p>
+            {!userSettings?.is_premium && (
+              <a href="/premium" className="hero-cta" data-testid="hero-cta">
+                <Crown className="w-5 h-5" />
+                <span>Unlock Premium</span>
+                <ArrowRight className="w-4 h-4" />
+              </a>
+            )}
+          </motion.div>
+        </div>
+        <div className="hero-overlay" />
+      </div>
+
+      {/* Featured Stations */}
+      <section className="section">
+        <div className="section-header">
+          <h2 className="section-title">
+            <Zap className="w-5 h-5 text-primary" />
+            Featured Stations
+          </h2>
+        </div>
+        
+        {loading ? (
+          <div className="loading-grid">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="skeleton-card" />
+            ))}
+          </div>
+        ) : (
+          <div className="stations-grid">
+            {featuredStations.map((station) => (
+              <StationCard
+                key={station.stationuuid}
+                station={station}
+                onPlay={onPlay}
+                isFavorite={favorites.some(f => f.station_id === station.stationuuid)}
+                onToggleFavorite={onToggleFavorite}
+                isCurrentPlaying={currentStation?.stationuuid === station.stationuuid && isPlaying}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Nordic Stations */}
+      {nordicStations.length > 0 && (
+        <section className="section">
+          <div className="section-header">
+            <h2 className="section-title">
+              <Globe className="w-5 h-5 text-secondary" />
+              Nordic Highlights
+            </h2>
+          </div>
+          <div className="stations-grid">
+            {nordicStations.map((station) => (
+              <StationCard
+                key={station.stationuuid}
+                station={station}
+                onPlay={onPlay}
+                isFavorite={favorites.some(f => f.station_id === station.stationuuid)}
+                onToggleFavorite={onToggleFavorite}
+                isCurrentPlaying={currentStation?.stationuuid === station.stationuuid && isPlaying}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};
+
+// Browse Page
+const BrowsePage = ({ onPlay, currentStation, isPlaying, favorites, onToggleFavorite }) => {
+  const [stations, setStations] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCountry, setSelectedCountry] = useState("");
+  const [selectedLanguage, setSelectedLanguage] = useState("");
+  const [countries, setCountries] = useState([]);
+
+  const fetchStations = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (searchQuery) params.append("name", searchQuery);
+      if (selectedCountry) params.append("countrycode", selectedCountry);
+      if (selectedLanguage) params.append("language", selectedLanguage);
+      params.append("limit", "50");
+      
+      const response = await axios.get(`${API}/stations/search?${params.toString()}`);
+      setStations(response.data);
+    } catch (e) {
+      console.error("Error fetching stations:", e);
+    }
+    setLoading(false);
+  }, [searchQuery, selectedCountry, selectedLanguage]);
+
   useEffect(() => {
-    helloWorldApi();
+    fetchStations();
+  }, [fetchStations]);
+
+  useEffect(() => {
+    const fetchCountries = async () => {
+      try {
+        const response = await axios.get(`${API}/stations/countries`);
+        const sorted = response.data.sort((a, b) => b.stationcount - a.stationcount);
+        setCountries(sorted.slice(0, 50));
+      } catch (e) {
+        console.error("Error fetching countries:", e);
+      }
+    };
+    fetchCountries();
   }, []);
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
+    <div className="page-content" data-testid="browse-page">
+      <h1 className="page-title">Browse Stations</h1>
+      
+      <div className="filters-bar">
+        <div className="search-container">
+          <Search className="search-icon" />
+          <input
+            type="text"
+            placeholder="Search stations..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="search-input"
+            data-testid="search-input"
+          />
+        </div>
+        
+        <select 
+          value={selectedCountry}
+          onChange={(e) => setSelectedCountry(e.target.value)}
+          className="filter-select"
+          data-testid="country-filter"
         >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+          <option value="">All Countries</option>
+          {countries.map((c) => (
+            <option key={c.name} value={c.iso_3166_1}>
+              {c.name} ({c.stationcount})
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={selectedLanguage}
+          onChange={(e) => setSelectedLanguage(e.target.value)}
+          className="filter-select"
+          data-testid="language-filter"
+        >
+          <option value="">All Languages</option>
+          {Object.entries(LANGUAGES).map(([code, name]) => (
+            <option key={code} value={name.toLowerCase()}>{name}</option>
+          ))}
+        </select>
+
+        <button onClick={fetchStations} className="refresh-btn">
+          <RefreshCw className="w-4 h-4" />
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="loading-grid">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="skeleton-card" />
+          ))}
+        </div>
+      ) : stations.length === 0 ? (
+        <div className="empty-state">
+          <Radio className="w-16 h-16 text-muted" />
+          <p>No stations found. Try adjusting your filters.</p>
+        </div>
+      ) : (
+        <div className="stations-grid">
+          {stations.map((station) => (
+            <StationCard
+              key={station.stationuuid}
+              station={station}
+              onPlay={onPlay}
+              isFavorite={favorites.some(f => f.station_id === station.stationuuid)}
+              onToggleFavorite={onToggleFavorite}
+              isCurrentPlaying={currentStation?.stationuuid === station.stationuuid && isPlaying}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Favorites Page
+const FavoritesPage = ({ favorites, onPlay, currentStation, isPlaying, onToggleFavorite }) => {
+  const favStations = favorites.map(f => ({
+    stationuuid: f.station_id,
+    name: f.station_name,
+    url: f.station_url,
+    favicon: f.favicon
+  }));
+
+  return (
+    <div className="page-content" data-testid="favorites-page">
+      <h1 className="page-title">
+        <Heart className="w-6 h-6 text-red-400 mr-3" />
+        Your Favorites
+      </h1>
+      
+      {favStations.length === 0 ? (
+        <div className="empty-state">
+          <Heart className="w-16 h-16 text-muted" />
+          <h3>No favorites yet</h3>
+          <p>Start adding stations to your favorites by clicking the heart icon.</p>
+        </div>
+      ) : (
+        <div className="stations-grid">
+          {favStations.map((station) => (
+            <StationCard
+              key={station.stationuuid}
+              station={station}
+              onPlay={onPlay}
+              isFavorite={true}
+              onToggleFavorite={onToggleFavorite}
+              isCurrentPlaying={currentStation?.stationuuid === station.stationuuid && isPlaying}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Premium Page
+const PremiumPage = ({ userSettings }) => {
+  const [packages, setPackages] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [selectedPackage, setSelectedPackage] = useState(null);
+
+  useEffect(() => {
+    const fetchPackages = async () => {
+      try {
+        const response = await axios.get(`${API}/packages`);
+        setPackages(response.data);
+      } catch (e) {
+        console.error("Error fetching packages:", e);
+      }
+    };
+    fetchPackages();
+  }, []);
+
+  const handlePurchase = async (packageId) => {
+    setLoading(true);
+    setSelectedPackage(packageId);
+    try {
+      const response = await axios.post(`${API}/checkout/create`, {
+        package_id: packageId,
+        origin_url: window.location.origin,
+        device_id: getDeviceId()
+      });
+      window.location.href = response.data.checkout_url;
+    } catch (e) {
+      console.error("Error creating checkout:", e);
+      alert("Failed to start checkout. Please try again.");
+    }
+    setLoading(false);
+  };
+
+  if (userSettings?.is_premium) {
+    return (
+      <div className="page-content" data-testid="premium-page">
+        <div className="premium-active">
+          <Crown className="w-16 h-16 text-yellow-400" />
+          <h1>You're Premium!</h1>
+          <p>Enjoy all premium features with your {userSettings.premium_package} plan.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-content premium-page" data-testid="premium-page">
+      <div className="premium-header">
+        <h1 className="premium-title">
+          <Crown className="w-8 h-8 text-yellow-400" />
+          <span className="gradient-text">Go Premium</span>
+        </h1>
+        <p className="premium-subtitle">
+          Unlock the full Nordic Stream experience with a one-time purchase
+        </p>
+      </div>
+
+      <div className="packages-grid">
+        {Object.entries(packages).map(([id, pkg]) => (
+          <motion.div
+            key={id}
+            className={`package-card ${id === "pro" ? "featured" : ""}`}
+            whileHover={{ scale: 1.03 }}
+            data-testid={`package-${id}`}
+          >
+            {id === "pro" && <div className="package-badge">Most Popular</div>}
+            <h3 className="package-name">{pkg.name}</h3>
+            <div className="package-price">
+              <span className="currency">$</span>
+              <span className="amount">{pkg.price}</span>
+              <span className="period">one-time</span>
+            </div>
+            <ul className="package-features">
+              {pkg.features.map((feature, i) => (
+                <li key={i}>
+                  <Check className="w-4 h-4 text-green-400" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={() => handlePurchase(id)}
+              disabled={loading}
+              className="package-btn"
+              data-testid={`buy-${id}`}
+            >
+              {loading && selectedPackage === id ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  <span>Get {pkg.name}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </motion.div>
+        ))}
+      </div>
+
+      <div className="payment-methods">
+        <p>Secure payment via</p>
+        <div className="payment-icons">
+          <span className="payment-badge">Stripe</span>
+          <span className="payment-badge">PayPal</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Success Page
+const SuccessPage = () => {
+  const [searchParams] = useSearchParams();
+  const [status, setStatus] = useState("checking");
+  const sessionId = searchParams.get("session_id");
+  const pollCount = useRef(0);
+
+  useEffect(() => {
+    const checkPayment = async () => {
+      if (!sessionId) {
+        setStatus("error");
+        return;
+      }
+
+      try {
+        const response = await axios.get(`${API}/checkout/status/${sessionId}`);
+        if (response.data.payment_status === "paid") {
+          setStatus("success");
+        } else if (pollCount.current < 5) {
+          pollCount.current++;
+          setTimeout(checkPayment, 2000);
+        } else {
+          setStatus("pending");
+        }
+      } catch (e) {
+        console.error("Error checking payment:", e);
+        setStatus("error");
+      }
+    };
+
+    checkPayment();
+  }, [sessionId]);
+
+  return (
+    <div className="page-content success-page" data-testid="success-page">
+      <motion.div
+        className="success-card"
+        initial={{ scale: 0.8, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+      >
+        {status === "checking" && (
+          <>
+            <RefreshCw className="w-16 h-16 text-primary animate-spin" />
+            <h1>Processing Payment...</h1>
+            <p>Please wait while we confirm your purchase.</p>
+          </>
+        )}
+        {status === "success" && (
+          <>
+            <div className="success-icon">
+              <Check className="w-12 h-12 text-white" />
+            </div>
+            <h1>Payment Successful!</h1>
+            <p>Welcome to Nordic Stream Premium. Enjoy all features!</p>
+            <a href="/" className="success-cta">
+              Start Listening
+              <ArrowRight className="w-4 h-4" />
+            </a>
+          </>
+        )}
+        {status === "pending" && (
+          <>
+            <RefreshCw className="w-16 h-16 text-yellow-400" />
+            <h1>Payment Processing</h1>
+            <p>Your payment is being processed. Check back shortly.</p>
+          </>
+        )}
+        {status === "error" && (
+          <>
+            <X className="w-16 h-16 text-red-400" />
+            <h1>Something Went Wrong</h1>
+            <p>We couldn't verify your payment. Please contact support.</p>
+          </>
+        )}
+      </motion.div>
+    </div>
+  );
+};
+
+// Settings Page
+const SettingsPage = ({ userSettings, onUpdateSettings }) => {
+  const [language, setLanguage] = useState(userSettings?.preferred_language || "en");
+
+  const handleLanguageChange = async (newLang) => {
+    setLanguage(newLang);
+    await onUpdateSettings({ preferred_language: newLang });
+  };
+
+  return (
+    <div className="page-content" data-testid="settings-page">
+      <h1 className="page-title">
+        <Settings className="w-6 h-6 text-primary mr-3" />
+        Settings
+      </h1>
+
+      <div className="settings-section">
+        <h2>Preferred Language</h2>
+        <p className="settings-desc">Choose your preferred language for translations</p>
+        <div className="language-grid">
+          {Object.entries(LANGUAGES).map(([code, name]) => (
+            <button
+              key={code}
+              onClick={() => handleLanguageChange(code)}
+              className={`language-btn ${language === code ? "active" : ""}`}
+              data-testid={`lang-${code}`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="settings-section">
+        <h2>Account Status</h2>
+        <div className="status-card">
+          {userSettings?.is_premium ? (
+            <>
+              <Crown className="w-8 h-8 text-yellow-400" />
+              <div>
+                <h3>Premium Member</h3>
+                <p>Plan: {userSettings.premium_package}</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <Headphones className="w-8 h-8 text-muted" />
+              <div>
+                <h3>Free Account</h3>
+                <p>Upgrade to premium for more features</p>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Translation Modal
+const TranslationModal = ({ isOpen, onClose, station, userSettings }) => {
+  const [text, setText] = useState("");
+  const [translatedText, setTranslatedText] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [targetLang, setTargetLang] = useState(userSettings?.preferred_language || "en");
+
+  const handleTranslate = async () => {
+    if (!text.trim()) return;
+    setLoading(true);
+    try {
+      const response = await axios.post(`${API}/translate`, {
+        text: text,
+        target_language: targetLang
+      });
+      setTranslatedText(response.data.translated_text);
+    } catch (e) {
+      console.error("Translation error:", e);
+      setTranslatedText("Translation failed. Please try again.");
+    }
+    setLoading(false);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <motion.div 
+        className="translation-modal"
+        onClick={(e) => e.stopPropagation()}
+        initial={{ scale: 0.9, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        data-testid="translation-modal"
+      >
+        <div className="modal-header">
+          <h2>
+            <Languages className="w-5 h-5 text-primary" />
+            Real-time Translation
+          </h2>
+          <button onClick={onClose} className="close-btn">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="modal-body">
+          <p className="modal-info">
+            Enter text to translate from {station?.name || "the current station"}
+          </p>
+
+          <select
+            value={targetLang}
+            onChange={(e) => setTargetLang(e.target.value)}
+            className="lang-select"
+          >
+            {Object.entries(LANGUAGES).map(([code, name]) => (
+              <option key={code} value={code}>{name}</option>
+            ))}
+          </select>
+
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Enter text to translate..."
+            className="translate-input"
+            data-testid="translate-input"
+          />
+
+          <button 
+            onClick={handleTranslate}
+            disabled={loading || !text.trim()}
+            className="translate-btn-modal"
+            data-testid="translate-submit"
+          >
+            {loading ? <RefreshCw className="w-5 h-5 animate-spin" /> : "Translate"}
+          </button>
+
+          {translatedText && (
+            <div className="translation-result" data-testid="translation-result">
+              <h4>Translation:</h4>
+              <p>{translatedText}</p>
+            </div>
+          )}
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+// Main App Component
+const AppContent = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [currentPage, setCurrentPage] = useState("home");
+  const [stations, setStations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [currentStation, setCurrentStation] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [volume, setVolume] = useState(70);
+  const [favorites, setFavorites] = useState([]);
+  const [userSettings, setUserSettings] = useState(null);
+  const [showTranslation, setShowTranslation] = useState(false);
+
+  const deviceId = getDeviceId();
+
+  // Determine current page from URL
+  useEffect(() => {
+    const path = location.pathname.replace("/", "") || "home";
+    setCurrentPage(path);
+  }, [location]);
+
+  // Fetch initial data
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const [topRes, settingsRes] = await Promise.all([
+          axios.get(`${API}/stations/top?limit=30`),
+          axios.get(`${API}/settings/${deviceId}`)
+        ]);
+        setStations(topRes.data);
+        setUserSettings(settingsRes.data);
+        setFavorites(settingsRes.data.favorites || []);
+      } catch (e) {
+        console.error("Error fetching data:", e);
+      }
+      setLoading(false);
+    };
+    fetchData();
+  }, [deviceId]);
+
+  const handleNavigate = (page) => {
+    navigate(`/${page === "home" ? "" : page}`);
+  };
+
+  const handlePlay = (station) => {
+    if (currentStation?.stationuuid === station.stationuuid) {
+      setIsPlaying(!isPlaying);
+    } else {
+      setCurrentStation(station);
+      setIsPlaying(true);
+    }
+  };
+
+  const handleToggleFavorite = async (station) => {
+    const isFav = favorites.some(f => f.station_id === station.stationuuid);
+    
+    if (isFav) {
+      try {
+        await axios.delete(`${API}/favorites/${deviceId}/${station.stationuuid}`);
+        setFavorites(favorites.filter(f => f.station_id !== station.stationuuid));
+      } catch (e) {
+        console.error("Error removing favorite:", e);
+      }
+    } else {
+      try {
+        await axios.post(`${API}/favorites/${deviceId}`, {
+          station_id: station.stationuuid,
+          station_name: station.name,
+          station_url: station.url_resolved || station.url,
+          favicon: station.favicon
+        });
+        setFavorites([...favorites, {
+          station_id: station.stationuuid,
+          station_name: station.name,
+          station_url: station.url_resolved || station.url,
+          favicon: station.favicon
+        }]);
+      } catch (e) {
+        console.error("Error adding favorite:", e);
+      }
+    }
+  };
+
+  const handleUpdateSettings = async (updates) => {
+    try {
+      await axios.put(`${API}/settings/${deviceId}`, updates);
+      setUserSettings({ ...userSettings, ...updates });
+    } catch (e) {
+      console.error("Error updating settings:", e);
+    }
+  };
+
+  return (
+    <div className="app-container">
+      <Sidebar currentPage={currentPage} onNavigate={handleNavigate} />
+      
+      <main className="main-content">
+        <Routes>
+          <Route 
+            path="/" 
+            element={
+              <HomePage 
+                stations={stations}
+                loading={loading}
+                onPlay={handlePlay}
+                currentStation={currentStation}
+                isPlaying={isPlaying}
+                favorites={favorites}
+                onToggleFavorite={handleToggleFavorite}
+                userSettings={userSettings}
+              />
+            } 
+          />
+          <Route 
+            path="/browse" 
+            element={
+              <BrowsePage 
+                onPlay={handlePlay}
+                currentStation={currentStation}
+                isPlaying={isPlaying}
+                favorites={favorites}
+                onToggleFavorite={handleToggleFavorite}
+              />
+            } 
+          />
+          <Route 
+            path="/favorites" 
+            element={
+              <FavoritesPage 
+                favorites={favorites}
+                onPlay={handlePlay}
+                currentStation={currentStation}
+                isPlaying={isPlaying}
+                onToggleFavorite={handleToggleFavorite}
+              />
+            } 
+          />
+          <Route 
+            path="/premium" 
+            element={<PremiumPage userSettings={userSettings} />} 
+          />
+          <Route 
+            path="/success" 
+            element={<SuccessPage />} 
+          />
+          <Route 
+            path="/settings" 
+            element={
+              <SettingsPage 
+                userSettings={userSettings}
+                onUpdateSettings={handleUpdateSettings}
+              />
+            } 
+          />
+        </Routes>
+      </main>
+
+      <AudioPlayer
+        station={currentStation}
+        isPlaying={isPlaying}
+        onPlayPause={() => setIsPlaying(!isPlaying)}
+        volume={volume}
+        onVolumeChange={setVolume}
+        onTranslate={() => setShowTranslation(true)}
+      />
+
+      <TranslationModal
+        isOpen={showTranslation}
+        onClose={() => setShowTranslation(false)}
+        station={currentStation}
+        userSettings={userSettings}
+      />
     </div>
   );
 };
 
 function App() {
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
   );
 }
 

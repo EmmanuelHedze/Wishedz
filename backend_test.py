@@ -144,6 +144,48 @@ class HumLyricsAPITester:
         
         return all(results)
 
+    def test_demo_endpoints(self):
+        """Test demo endpoints for dev mode"""
+        print("\n🔬 DEMO ENDPOINT TESTS (Dev Mode)")
+        
+        # Test song identification demo
+        identify_success, identify_response = self.run_test(
+            "Demo Song Identify",
+            "POST",
+            "/songs/identify-demo",
+            200,
+            data={"description": "A song that goes la la la with piano"}
+        )
+        
+        if identify_success and isinstance(identify_response, dict):
+            required_fields = ["song_id", "title", "artist", "lyrics"]
+            missing_fields = [field for field in required_fields if field not in identify_response]
+            if not missing_fields:
+                print(f"   ✓ Song identify demo returned all required fields")
+            else:
+                print(f"   ❌ Missing fields in identify demo: {missing_fields}")
+                identify_success = False
+        
+        # Test lyrics search demo
+        search_success, search_response = self.run_test(
+            "Demo Lyrics Search",
+            "POST", 
+            "/songs/search-demo",
+            200,
+            data={"query": "Bohemian Rhapsody", "language": "en"}
+        )
+        
+        if search_success and isinstance(search_response, dict):
+            required_fields = ["song_id", "title", "artist", "lyrics"]
+            missing_fields = [field for field in required_fields if field not in search_response]
+            if not missing_fields:
+                print(f"   ✓ Lyrics search demo returned all required fields")
+            else:
+                print(f"   ❌ Missing fields in search demo: {missing_fields}")
+                search_success = False
+        
+        return identify_success and search_success
+
     def test_invalid_endpoints(self):
         """Test invalid endpoints return 404"""
         invalid_endpoints = [

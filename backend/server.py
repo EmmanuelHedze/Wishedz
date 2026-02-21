@@ -13,12 +13,14 @@ from datetime import datetime, timezone, timedelta
 import httpx
 import base64
 import io
+import json
 
 ROOT_DIR = Path(__file__).parent
-
-# Developer testing mode - set to True to bypass credits
-DEV_MODE = os.environ.get("DEV_MODE", "true").lower() == "true"
 load_dotenv(ROOT_DIR / '.env')
+
+# Developer Sandbox Configuration
+DEV_MODE = os.environ.get("DEV_MODE", "true").lower() == "true"
+USE_MOCK_DATA = os.environ.get("USE_MOCK_DATA", "false").lower() == "true"  # Use mock data to avoid API costs
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
@@ -32,6 +34,123 @@ api_router = APIRouter(prefix="/api")
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
+# ============ MOCK DATA FOR DEVELOPER SANDBOX ============
+
+MOCK_SONG_DATABASE = [
+    {
+        "title": "Bohemian Rhapsody",
+        "artist": "Queen",
+        "album": "A Night at the Opera",
+        "language": "en",
+        "description": "An iconic rock opera that weaves through ballad, opera, and hard rock sections. The song explores themes of guilt, fate, and existential crisis as the narrator confesses to a crime and faces cosmic judgment.",
+        "keywords": ["mama", "just killed a man", "galileo", "bismillah", "rock", "opera", "queen"]
+    },
+    {
+        "title": "Shape of You",
+        "artist": "Ed Sheeran",
+        "album": "÷ (Divide)",
+        "language": "en",
+        "description": "A dance-pop track about attraction and romance that develops over nights out. The song features a distinctive marimba-like riff and describes falling for someone's physical and personal charm.",
+        "keywords": ["body", "love", "bar", "dance", "shape", "club", "ed sheeran"]
+    },
+    {
+        "title": "Despacito",
+        "artist": "Luis Fonsi ft. Daddy Yankee",
+        "album": "Vida",
+        "language": "es",
+        "description": "A reggaeton-pop fusion about slowly falling in love. The Spanish lyrics describe passion and desire with a catchy tropical beat that became a global phenomenon.",
+        "keywords": ["despacito", "puerto rico", "latin", "spanish", "reggaeton", "slowly", "love"]
+    },
+    {
+        "title": "Hotel California",
+        "artist": "Eagles",
+        "album": "Hotel California",
+        "language": "en",
+        "description": "A mysterious rock ballad about a traveler checking into a surreal hotel. The song uses the hotel as a metaphor for excess and the dark side of the American dream, with iconic guitar solos.",
+        "keywords": ["hotel", "california", "desert", "highway", "mirrors", "ceiling", "check out", "eagles"]
+    },
+    {
+        "title": "Billie Jean",
+        "artist": "Michael Jackson",
+        "album": "Thriller",
+        "language": "en",
+        "description": "A funk-pop track about a woman claiming the narrator is the father of her child. Features an iconic bassline and explores themes of obsession, denial, and the pressures of fame.",
+        "keywords": ["billie jean", "not my lover", "kid", "son", "michael jackson", "moonwalk", "thriller"]
+    },
+    {
+        "title": "Symphony No. 5",
+        "artist": "Ludwig van Beethoven",
+        "album": "N/A",
+        "language": "instrumental",
+        "description": "The most recognizable classical piece ever, opening with the famous four-note 'da-da-da-DUM' motif. Represents fate knocking at the door, moving through struggle to triumphant victory.",
+        "keywords": ["da da da dum", "classical", "beethoven", "symphony", "orchestra", "fate", "dramatic"]
+    },
+    {
+        "title": "Twinkle Twinkle Little Star",
+        "artist": "Traditional",
+        "album": "Children's Songs",
+        "language": "en",
+        "description": "A beloved children's lullaby about wondering at a star in the night sky. The simple melody and lyrics have made it one of the most recognized songs worldwide.",
+        "keywords": ["twinkle", "star", "sky", "night", "children", "lullaby", "nursery"]
+    },
+    {
+        "title": "Yesterday",
+        "artist": "The Beatles",
+        "album": "Help!",
+        "language": "en",
+        "description": "A melancholic ballad about longing for the past after a relationship ends. Features Paul McCartney's vocals with a string quartet, creating an intimate atmosphere of regret and nostalgia.",
+        "keywords": ["yesterday", "troubles", "far away", "beatles", "paul", "sad", "love"]
+    }
+]
+
+def calculate_similarity(query: str, keywords: List[str], title: str, artist: str) -> float:
+    """Calculate similarity score based on keyword matching and phonetic similarity"""
+    query_lower = query.lower()
+    score = 0.0
+    
+    # Exact title match
+    if title.lower() in query_lower or query_lower in title.lower():
+        score += 50
+    
+    # Artist match
+    if artist.lower() in query_lower:
+        score += 30
+    
+    # Keyword matching
+    matched_keywords = sum(1 for kw in keywords if kw.lower() in query_lower)
+    score += matched_keywords * 10
+    
+    # Partial word matching
+    query_words = set(query_lower.split())
+    for kw in keywords:
+        kw_words = set(kw.lower().split())
+        common = query_words.intersection(kw_words)
+        score += len(common) * 5
+    
+    # Normalize to 0-100
+    return min(score, 100)
+
+def get_mock_matches(query: str, language: str = "en") -> List[Dict]:
+    """Get mock song matches ranked by similarity"""
+    matches = []
+    for song in MOCK_SONG_DATABASE:
+        score = calculate_similarity(query, song["keywords"], song["title"], song["artist"])
+        if score > 10:  # Minimum threshold
+            matches.append({
+                "song_id": f"mock_{uuid.uuid4().hex[:12]}",
+                "title": song["title"],
+                "artist": song["artist"],
+                "album": song["album"],
+                "language": song["language"],
+                "lyrics": song["description"],
+                "confidence": score,
+                "is_favorite": False
+            })
+    
+    # Sort by confidence descending
+    matches.sort(key=lambda x: x["confidence"], reverse=True)
+    return matches[:5]  # Return top 5
 
 # ============ MODELS ============
 

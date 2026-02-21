@@ -430,7 +430,11 @@ async def clone_voice(
 
 @app.get("/api/voice/list")
 async def list_voices(user_id: str = Depends(verify_token)):
-    user = await db.users.find_one({"_id": ObjectId(user_id)})
+    # Fetch only voice_profiles field (optimized query)
+    user = await db.users.find_one(
+        {"_id": ObjectId(user_id)},
+        {"_id": 1, "voice_profiles": 1}
+    )
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     

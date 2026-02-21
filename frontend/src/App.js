@@ -173,8 +173,134 @@ const AudioPlayer = ({ station, isPlaying, onPlayPause, volume, onVolumeChange, 
   );
 };
 
+// Share Modal Component
+const ShareModal = ({ isOpen, onClose, station }) => {
+  const [copied, setCopied] = useState(false);
+  
+  if (!isOpen || !station) return null;
+
+  const shareUrl = `${window.location.origin}/station/${station.stationuuid}`;
+  const shareText = `🎧 Listening to ${station.name} on Nordic Stream! ${station.country ? `📍 ${station.country}` : ""}\n\nDiscover Scandinavian & global radio with real-time translations.`;
+  
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error("Failed to copy:", err);
+    }
+  };
+
+  const shareToTwitter = () => {
+    const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+    window.open(url, "_blank", "width=550,height=420");
+  };
+
+  const shareToFacebook = () => {
+    const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(shareText)}`;
+    window.open(url, "_blank", "width=550,height=420");
+  };
+
+  const shareToWhatsApp = () => {
+    const url = `https://wa.me/?text=${encodeURIComponent(shareText + "\n" + shareUrl)}`;
+    window.open(url, "_blank");
+  };
+
+  const handleNativeShare = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${station.name} - Nordic Stream`,
+          text: shareText,
+          url: shareUrl
+        });
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          console.error("Share failed:", err);
+        }
+      }
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <motion.div 
+        className="share-modal"
+        onClick={(e) => e.stopPropagation()}
+        initial={{ scale: 0.9, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        data-testid="share-modal"
+      >
+        <div className="modal-header">
+          <h2>
+            <Share2 className="w-5 h-5 text-primary" />
+            Share Station
+          </h2>
+          <button onClick={onClose} className="close-btn">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="modal-body">
+          {/* Station Preview Card */}
+          <div className="share-preview-card" data-testid="share-preview">
+            <div className="share-preview-artwork">
+              {station.favicon ? (
+                <img src={station.favicon} alt="" />
+              ) : (
+                <Radio className="w-10 h-10 text-primary" />
+              )}
+            </div>
+            <div className="share-preview-info">
+              <h3>{station.name}</h3>
+              <p>{station.country || "Unknown"} {station.language && `• ${station.language}`}</p>
+            </div>
+          </div>
+
+          {/* Share Options */}
+          <div className="share-options">
+            <button onClick={handleCopyLink} className="share-option" data-testid="share-copy">
+              {copied ? <Check className="w-5 h-5 text-green-400" /> : <Copy className="w-5 h-5" />}
+              <span>{copied ? "Copied!" : "Copy Link"}</span>
+            </button>
+            
+            <button onClick={shareToTwitter} className="share-option twitter" data-testid="share-twitter">
+              <Twitter className="w-5 h-5" />
+              <span>Twitter / X</span>
+            </button>
+            
+            <button onClick={shareToFacebook} className="share-option facebook" data-testid="share-facebook">
+              <Facebook className="w-5 h-5" />
+              <span>Facebook</span>
+            </button>
+            
+            <button onClick={shareToWhatsApp} className="share-option whatsapp" data-testid="share-whatsapp">
+              <MessageCircle className="w-5 h-5" />
+              <span>WhatsApp</span>
+            </button>
+
+            {navigator.share && (
+              <button onClick={handleNativeShare} className="share-option native" data-testid="share-native">
+                <Share2 className="w-5 h-5" />
+                <span>More Options</span>
+              </button>
+            )}
+          </div>
+
+          {/* Link Display */}
+          <div className="share-link-box">
+            <Link2 className="w-4 h-4 text-muted" />
+            <input type="text" readOnly value={shareUrl} className="share-link-input" />
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
 // Station Card Component
-const StationCard = ({ station, onPlay, isFavorite, onToggleFavorite, isCurrentPlaying }) => {
+const StationCard = ({ station, onPlay, isFavorite, onToggleFavorite, isCurrentPlaying, onShare }) => {
   return (
     <motion.div 
       className={`station-card ${isCurrentPlaying ? "playing" : ""}`}
@@ -214,13 +340,22 @@ const StationCard = ({ station, onPlay, isFavorite, onToggleFavorite, isCurrentP
         )}
       </div>
 
-      <button 
-        className={`favorite-btn ${isFavorite ? "active" : ""}`}
-        onClick={() => onToggleFavorite(station)}
-        data-testid={`favorite-${station.stationuuid}`}
-      >
-        <Heart className={`w-5 h-5 ${isFavorite ? "fill-current" : ""}`} />
-      </button>
+      <div className="station-actions">
+        <button 
+          className="share-btn"
+          onClick={() => onShare(station)}
+          data-testid={`share-${station.stationuuid}`}
+        >
+          <Share2 className="w-4 h-4" />
+        </button>
+        <button 
+          className={`favorite-btn ${isFavorite ? "active" : ""}`}
+          onClick={() => onToggleFavorite(station)}
+          data-testid={`favorite-${station.stationuuid}`}
+        >
+          <Heart className={`w-5 h-5 ${isFavorite ? "fill-current" : ""}`} />
+        </button>
+      </div>
     </motion.div>
   );
 };

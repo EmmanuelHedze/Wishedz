@@ -15,7 +15,7 @@ import {
 
 const HumPage = () => {
   const navigate = useNavigate();
-  const { user, refreshUser, devMode } = useAuth();
+  const { user, refreshUser, devMode, useMockData } = useAuth();
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -236,7 +236,7 @@ const HumPage = () => {
             {devMode && !user && (
               <span className="flex items-center gap-1 text-success">
                 <Code className="w-4 h-4" />
-                Dev Mode
+                {useMockData ? 'Mock Data' : 'Dev Mode'}
               </span>
             )}
             {user && (

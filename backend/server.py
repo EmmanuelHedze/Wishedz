@@ -1126,12 +1126,21 @@ async def stripe_webhook(request: Request):
 
 @api_router.get("/")
 async def root():
-    return {"message": "Hum to Lyrics API", "version": "1.0.0", "dev_mode": DEV_MODE}
+    return {
+        "message": "Hum to Lyrics API", 
+        "version": "1.0.0", 
+        "dev_mode": DEV_MODE,
+        "use_mock_data": USE_MOCK_DATA
+    }
 
 @api_router.get("/dev-status")
 async def dev_status():
-    """Check if dev mode is enabled"""
-    return {"dev_mode": DEV_MODE}
+    """Check developer sandbox status"""
+    return {
+        "dev_mode": DEV_MODE,
+        "use_mock_data": USE_MOCK_DATA,
+        "description": "Dev mode bypasses credits. Mock data avoids API costs."
+    }
 
 # ============ AUDIO TRANSCRIPTION ============
 

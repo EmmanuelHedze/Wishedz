@@ -187,6 +187,7 @@ const HumPage = () => {
     setDescription('');
     setAudioBlob(null);
     setRecordingTime(0);
+    setActiveTab('describe');  // Reset to describe tab
   };
 
   const handleIdentify = () => identifySongWithAlternatives(description);

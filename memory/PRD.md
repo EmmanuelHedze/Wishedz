@@ -41,17 +41,21 @@ Build an app that identifies humming songs, search and provide the lyrics to sup
 - [x] Usage history tracking
 - [x] Stripe checkout for credit purchases
 - [x] Credit packages (Starter $0.99, Popular $3.99, Pro $9.99)
+- [x] **DEV_MODE** - Developer testing mode bypassing login & payments
+- [x] **Demo endpoints** - /songs/identify-demo, /songs/search-demo work without auth
+- [x] **Audio transcription** - Whisper integration for humming analysis
 
 ### Frontend Pages
-- [x] Landing page with hero section
+- [x] Landing page with hero section + Dev Mode banner
 - [x] Dashboard with quick actions
-- [x] Hum/Identify page (description-based)
+- [x] Hum/Identify page with **microphone recording** and text description
 - [x] Lyrics search page with language selector
 - [x] Song details with AI sing-along player
 - [x] Favorites page
 - [x] History page
 - [x] Pricing page with 3 packages
 - [x] Payment success/failure handling
+- [x] **All pages accessible in dev mode without login**
 
 ### Design System
 - Electric Karaoke theme (Midnight Velvet)

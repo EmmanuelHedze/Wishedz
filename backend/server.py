@@ -205,19 +205,19 @@ translation_service = MockTranslationService()
 # Startup and Shutdown Events
 @app.on_event("startup")
 async def startup_db_client():
-    """Initialize MongoDB connection on startup"""
-    try:
-        # Verify MongoDB connection
-        await client.admin.command('ping')
-        print(f"✓ Connected to MongoDB: {DB_NAME}")
-    except Exception as e:
-        print(f"✗ MongoDB connection failed: {e}")
-        # Don't fail startup, let the app try to reconnect
+    """Initialize MongoDB connection on startup with retry logic"""
+    print(f"Connecting to MongoDB database: {DB_NAME}...")
+    connected = await ensure_db_connection(max_retries=5, retry_delay=3)
+    if connected:
+        print(f"✓ Successfully connected to MongoDB: {DB_NAME}")
+    else:
+        print(f"⚠ MongoDB connection failed, but app will continue. Health checks will show database status.")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
     """Close MongoDB connection on shutdown"""
     client.close()
+    print("✓ MongoDB connection closed")
     print("✓ MongoDB connection closed")
 
 # Routes

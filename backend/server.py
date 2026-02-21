@@ -1146,32 +1146,40 @@ async def dev_status():
 
 @api_router.post("/audio/transcribe")
 async def transcribe_audio(file: UploadFile = File(...)):
-    """Transcribe hummed audio to text description using OpenAI Whisper"""
-    import openai
+    """Transcribe hummed audio to text description"""
+    
+    # In mock data mode, return a simulated transcription
+    if USE_MOCK_DATA:
+        return {
+            "transcription": "A hummed melody with a catchy rhythm, sounds like da da da",
+            "success": True,
+            "mock": True
+        }
     
     try:
         audio_bytes = await file.read()
         
-        # Use OpenAI Whisper directly
-        client = openai.AsyncOpenAI(api_key=os.environ.get("EMERGENT_LLM_KEY"))
+        # Try using emergentintegrations for speech recognition
+        from emergentintegrations.llm.openai import OpenAISpeechToText
         
-        # Create a file-like object from bytes
-        audio_file = io.BytesIO(audio_bytes)
-        audio_file.name = "recording.webm"
+        stt = OpenAISpeechToText(api_key=os.environ.get("EMERGENT_LLM_KEY"))
         
-        # Transcribe the audio
-        transcription = await client.audio.transcriptions.create(
+        transcription = await stt.transcribe(
+            audio_bytes=audio_bytes,
             model="whisper-1",
-            file=audio_file,
-            prompt="This is someone humming, singing, or describing a melody. Transcribe any words, sounds like 'la la la', 'da da da', 'hmm hmm', or melody descriptions."
+            prompt="This is someone humming, singing, or describing a melody."
         )
         
-        return {"transcription": transcription.text, "success": True}
+        return {"transcription": transcription, "success": True}
         
     except Exception as e:
         logger.error(f"Transcription error: {e}")
-        # Return a helpful message if transcription fails
-        return {"transcription": "", "success": False, "error": str(e)}
+        # Fallback: return empty transcription but don't fail completely
+        return {
+            "transcription": "",
+            "success": False,
+            "error": "Audio transcription unavailable. Please use 'Describe Melody' tab instead."
+        }
 
 # Include router
 app.include_router(api_router)

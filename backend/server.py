@@ -185,11 +185,53 @@ lyrics_service = MockLyricsService()
 voice_service = MockVoiceService()
 translation_service = MockTranslationService()
 
+# Startup and Shutdown Events
+@app.on_event("startup")
+async def startup_db_client():
+    """Initialize MongoDB connection on startup"""
+    try:
+        # Verify MongoDB connection
+        await client.admin.command('ping')
+        print(f"✓ Connected to MongoDB: {DB_NAME}")
+    except Exception as e:
+        print(f"✗ MongoDB connection failed: {e}")
+        # Don't fail startup, let the app try to reconnect
+
+@app.on_event("shutdown")
+async def shutdown_db_client():
+    """Close MongoDB connection on shutdown"""
+    client.close()
+    print("✓ MongoDB connection closed")
+
 # Routes
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "healthy", "service": "VoxStage API"}
+    """Health check endpoint with MongoDB connectivity verification"""
+    health_status = {
+        "status": "healthy",
+        "service": "VoxStage API",
+        "database": "disconnected"
+    }
+    
+    try:
+        # Check MongoDB connection
+        await client.admin.command('ping')
+        health_status["database"] = "connected"
+    except Exception as e:
+        health_status["database"] = "disconnected"
+        health_status["database_error"] = str(e)
+    
+    return health_status
+
+@app.get("/health")
+async def root_health_check():
+    """Root health check for Kubernetes probes"""
+    try:
+        await client.admin.command('ping')
+        return {"status": "ok"}
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database unavailable")
 
 # Auth Routes
 @app.post("/api/auth/register")

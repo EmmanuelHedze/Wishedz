@@ -1,0 +1,135 @@
+{
+  "identity": {
+    "app_name": "VoxStage",
+    "mission": "The Spotify of Karaoke. Dark, immersive, professional.",
+    "tone": "Electric, Kinetic, Premium, Confident",
+    "theme_mode": "dark"
+  },
+  "typography": {
+    "fonts": {
+      "display": {
+        "name": "Outfit",
+        "weights": ["400", "600", "800"],
+        "cdn": "https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap"
+      },
+      "body": {
+        "name": "Plus Jakarta Sans",
+        "weights": ["400", "500", "600"],
+        "cdn": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      }
+    },
+    "scale": {
+      "h1": "text-5xl md:text-7xl font-extrabold tracking-tight leading-none",
+      "h2": "text-3xl md:text-5xl font-bold tracking-tight",
+      "h3": "text-2xl font-semibold tracking-normal",
+      "body_lg": "text-lg leading-relaxed text-slate-300",
+      "body": "text-base leading-relaxed text-slate-400",
+      "caption": "text-sm font-medium tracking-wide text-slate-500 uppercase"
+    }
+  },
+  "colors": {
+    "palette": {
+      "background": "#030712",
+      "foreground": "#f8fafc",
+      "card": "#0f172a",
+      "card_foreground": "#f8fafc",
+      "popover": "#0f172a",
+      "popover_foreground": "#f8fafc",
+      "primary": "#7c3aed",
+      "primary_foreground": "#ffffff",
+      "secondary": "#1e293b",
+      "secondary_foreground": "#f8fafc",
+      "muted": "#1e293b",
+      "muted_foreground": "#94a3b8",
+      "accent": "#06b6d4",
+      "accent_foreground": "#ffffff",
+      "destructive": "#ef4444",
+      "destructive_foreground": "#ffffff",
+      "border": "#1e293b",
+      "input": "#1e293b",
+      "ring": "#7c3aed"
+    },
+    "gradients": {
+      "brand_primary": "bg-gradient-to-r from-violet-600 to-fuchsia-600",
+      "brand_text": "bg-clip-text text-transparent bg-gradient-to-r from-violet-400 to-fuchsia-400",
+      "glass": "bg-slate-900/40 backdrop-blur-xl border border-white/10",
+      "glow": "shadow-[0_0_40px_-10px_rgba(124,58,237,0.5)]"
+    }
+  },
+  "layout_strategies": {
+    "grid_system": {
+      "dashboard_bento": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6",
+      "marketing_hero": "grid grid-cols-1 lg:grid-cols-12 gap-12 items-center",
+      "list_view": "flex flex-col space-y-2"
+    },
+    "spacing": {
+      "section_padding": "py-24 md:py-32",
+      "container_padding": "px-6 md:px-12",
+      "card_padding": "p-6 md:p-8"
+    }
+  },
+  "component_styles": {
+    "buttons": {
+      "primary": "rounded-full px-8 py-6 text-lg font-semibold bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all hover:scale-105 active:scale-95",
+      "secondary": "rounded-full px-6 py-4 bg-secondary hover:bg-secondary/80 text-white transition-all",
+      "ghost": "rounded-full px-4 py-2 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+    },
+    "cards": {
+      "default": "rounded-3xl border border-white/5 bg-slate-900/50 backdrop-blur-sm overflow-hidden hover:border-violet-500/50 transition-colors duration-300",
+      "interactive": "group relative rounded-3xl overflow-hidden cursor-pointer hover:shadow-2xl hover:shadow-violet-900/20 transition-all duration-500"
+    },
+    "inputs": {
+      "search": "rounded-full bg-slate-900/50 border-white/10 focus:border-violet-500 focus:ring-violet-500/20 px-6 py-3 text-white placeholder:text-slate-500",
+      "form": "rounded-xl bg-slate-950 border-white/10 focus:border-violet-500 h-12 px-4"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": "backdrop-blur-md bg-black/40 border border-white/10",
+    "neon_glow": "drop-shadow-[0_0_10px_rgba(124,58,237,0.5)]",
+    "grain_overlay": "opacity-20 pointer-events-none mix-blend-overlay fixed inset-0 z-50 bg-[url('https://grainy-gradients.vercel.app/noise.svg')]",
+    "animations": {
+      "hover_lift": "hover:-translate-y-1 transition-transform duration-300",
+      "fade_in": "animate-in fade-in zoom-in-95 duration-500",
+      "pulse_slow": "animate-pulse"
+    }
+  },
+  "image_urls": {
+    "hero_bg": {
+      "url": "https://images.unsplash.com/photo-1765410845144-91fa68bfc09b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMGF1ZGlvJTIwc291bmR3YXZlJTIwdmlzdWFsaXplciUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3MTY5OTMyNHww&ixlib=rb-4.1.0&q=85",
+      "desc": "Abstract cyan sound wave on black background - Use for Hero Section Background with overlay"
+    },
+    "auth_cover": {
+      "url": "https://images.pexels.com/photos/8108594/pexels-photo-8108594.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "desc": "Stylish woman in cyberpunk outfit - Use for Login/Signup page side cover"
+    },
+    "voice_studio": {
+      "url": "https://images.pexels.com/photos/7086288/pexels-photo-7086288.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "desc": "Studio microphone close up - Use for Voice Cloning/Studio section"
+    },
+    "crowd": {
+      "url": "https://images.pexels.com/photos/35120753/pexels-photo-35120753.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "desc": "Concert crowd night neon - Use for 'Community' or 'Live' features"
+    },
+    "abstract_3d": {
+        "url": "https://images.pexels.com/photos/28428587/pexels-photo-28428587.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "desc": "Abstract 3D design - Use for 'Features' or generic backgrounds"
+    }
+  },
+  "universal_guidelines": [
+    "Always use the dark theme variables. The app is dark mode only.",
+    "Use 'sonner' for toasts.",
+    "Do not use generic 'Inter' font. Use 'Outfit' for headings.",
+    "Ensure all interactive elements have data-testid attributes.",
+    "Use glassmorphism for overlays and floating panels.",
+    "Maintain generous padding (2x normal).",
+    "Never use pure black (#000000); use #030712.",
+    "Gradients should be used for text and borders, not full backgrounds (except hero)."
+  ],
+  "instructions_to_main_agent": [
+    "1. Install 'lucide-react' and 'framer-motion' immediately.",
+    "2. Configure Tailwind with the provided colors and fonts.",
+    "3. Build the 'Karaoke Player' as a full-screen immersive experience.",
+    "4. Use the 'Bento' grid for the Song Library.",
+    "5. For the 'Voice Cloning' page, use a step-by-step wizard layout with the microphone image as a backdrop."
+  ]
+}

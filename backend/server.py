@@ -25,7 +25,18 @@ app.add_middleware(
 # MongoDB connection
 MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")
 DB_NAME = os.getenv("DB_NAME", "voxstage")
-client = AsyncIOMotorClient(MONGO_URL)
+
+# Configure MongoDB client with Atlas-compatible settings
+client = AsyncIOMotorClient(
+    MONGO_URL,
+    serverSelectionTimeoutMS=5000,
+    connectTimeoutMS=10000,
+    socketTimeoutMS=10000,
+    retryWrites=True,
+    retryReads=True,
+    maxPoolSize=10,
+    minPoolSize=1
+)
 db = client[DB_NAME]
 
 # Security

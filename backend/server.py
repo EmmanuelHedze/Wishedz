@@ -405,6 +405,131 @@ async def get_optional_user(request: Request) -> Optional[User]:
     """Get current user if authenticated, None otherwise"""
     return await get_current_user(request)
 
+# ============ SONG IDENTIFICATION WITH CONFIDENCE & ALTERNATIVES ============
+
+@api_router.post("/songs/identify-with-alternatives", response_model=IdentifyResponse)
+async def identify_song_with_alternatives(body: HumRequest, request: Request, user: Optional[User] = Depends(get_optional_user)):
+    """Identify song with confidence score and alternatives when confidence < 80%"""
+    
+    # Use mock data in developer sandbox mode
+    if USE_MOCK_DATA:
+        matches = get_mock_matches(body.description)
+        if not matches:
+            raise HTTPException(status_code=404, detail="No songs found matching your description")
+        
+        primary = matches[0]
+        needs_confirmation = primary["confidence"] < 80
+        alternatives = matches[1:5] if needs_confirmation else []
+        
+        return IdentifyResponse(
+            primary_match=SongMatch(**primary),
+            needs_confirmation=needs_confirmation,
+            alternatives=[SongMatch(**m) for m in alternatives],
+            message="Select the correct song or try again" if needs_confirmation else "High confidence match found!"
+        )
+    
+    # Use AI for real identification
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"identify_alt_{uuid.uuid4().hex[:8]}",
+            system_message="""You are a music expert. Based on the user's description, identify the most likely song AND provide 4 alternative possibilities.
+
+            IMPORTANT: Provide a confidence score (0-100) for each match based on how well it matches the description.
+
+            Respond ONLY in this exact JSON format:
+            {
+                "matches": [
+                    {
+                        "title": "Most Likely Song Title",
+                        "artist": "Artist Name",
+                        "album": "Album Name",
+                        "language": "en",
+                        "description": "Detailed description of the song - theme, mood, musical elements, structure",
+                        "confidence": 85
+                    },
+                    {
+                        "title": "Second Choice",
+                        "artist": "Artist",
+                        "album": "Album",
+                        "language": "en", 
+                        "description": "Description",
+                        "confidence": 60
+                    }
+                ]
+            }
+            
+            Provide exactly 5 song matches ranked by confidence. Be honest about confidence - if the description is vague, use lower scores."""
+        ).with_model("openai", "gpt-5.2")
+        
+        message = UserMessage(text=f"The user hummed/described: {body.description}")
+        response = await chat.send_message(message)
+        
+        # Parse response
+        response_text = response.strip()
+        if response_text.startswith("```json"):
+            response_text = response_text[7:]
+        if response_text.startswith("```"):
+            response_text = response_text[3:]
+        if response_text.endswith("```"):
+            response_text = response_text[:-3]
+        
+        data = json.loads(response_text.strip())
+        matches = data.get("matches", [])
+        
+        if not matches:
+            raise HTTPException(status_code=404, detail="No songs found")
+        
+        # Build response
+        song_matches = []
+        for m in matches:
+            song_id = f"song_{uuid.uuid4().hex[:12]}"
+            song_matches.append(SongMatch(
+                song_id=song_id,
+                title=m.get("title", "Unknown"),
+                artist=m.get("artist", "Unknown"),
+                album=m.get("album"),
+                language=m.get("language", "en"),
+                lyrics=m.get("description", ""),
+                confidence=float(m.get("confidence", 50)),
+                is_favorite=False
+            ))
+        
+        primary = song_matches[0]
+        needs_confirmation = primary.confidence < 80
+        alternatives = song_matches[1:5] if needs_confirmation else []
+        
+        # Deduct credit only if user is logged in and not in dev mode
+        if user and not DEV_MODE and user.credits > 0:
+            await deduct_credit(user.user_id, "hum_identify", primary.title)
+        
+        return IdentifyResponse(
+            primary_match=primary,
+            needs_confirmation=needs_confirmation,
+            alternatives=alternatives,
+            message="Please confirm the correct song" if needs_confirmation else "High confidence match!"
+        )
+        
+    except json.JSONDecodeError as e:
+        logger.error(f"JSON parse error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to parse AI response")
+    except Exception as e:
+        logger.error(f"Identify error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/songs/confirm-selection")
+async def confirm_song_selection(song_id: str, request: Request, user: Optional[User] = Depends(get_optional_user)):
+    """Confirm user's song selection from alternatives - used for sing-along sync"""
+    # Store confirmed selection in session/user preferences
+    if user:
+        await db.users.update_one(
+            {"user_id": user.user_id},
+            {"$set": {"confirmed_song_id": song_id, "confirmed_at": datetime.now(timezone.utc).isoformat()}}
+        )
+    return {"confirmed": True, "song_id": song_id}
+
 @api_router.post("/songs/identify-demo", response_model=SongResponse)
 async def identify_song_demo(body: HumRequest, request: Request, user: Optional[User] = Depends(get_optional_user)):
     """Identify a song - works without auth for demo"""

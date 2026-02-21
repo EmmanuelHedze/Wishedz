@@ -361,7 +361,7 @@ const StationCard = ({ station, onPlay, isFavorite, onToggleFavorite, isCurrentP
 };
 
 // Home Page
-const HomePage = ({ stations, loading, onPlay, currentStation, isPlaying, favorites, onToggleFavorite, userSettings }) => {
+const HomePage = ({ stations, loading, onPlay, currentStation, isPlaying, favorites, onToggleFavorite, userSettings, onShare }) => {
   const featuredStations = stations.slice(0, 6);
   const nordicStations = stations.filter(s => 
     ["IS", "NO", "SE", "DK", "FI", "FO", "GL"].includes(s.countrycode)

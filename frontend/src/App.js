@@ -23,11 +23,26 @@ export const AuthContext = createContext(null);
 
 export const useAuth = () => useContext(AuthContext);
 
+// Check dev mode
+const checkDevMode = async () => {
+  try {
+    const response = await axios.get(`${API}/dev-status`);
+    return response.data.dev_mode;
+  } catch {
+    return false;
+  }
+};
+
 const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [devMode, setDevMode] = useState(false);
 
   const checkAuth = useCallback(async () => {
+    // Check dev mode first
+    const isDev = await checkDevMode();
+    setDevMode(isDev);
+
     // CRITICAL: If returning from OAuth callback, skip the /me check.
     // AuthCallback will exchange the session_id and establish the session first.
     if (window.location.hash?.includes('session_id=')) {
@@ -78,7 +93,7 @@ const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, setUser, loading, login, logout, refreshUser, devMode }}>
       {children}
     </AuthContext.Provider>
   );
@@ -131,17 +146,17 @@ const AuthCallback = () => {
   );
 };
 
-// Protected Route
+// Protected Route - allows dev mode access
 const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, devMode } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!loading && !user && !location.state?.user) {
+    if (!loading && !user && !devMode && !location.state?.user) {
       navigate('/', { replace: true });
     }
-  }, [user, loading, navigate, location.state]);
+  }, [user, loading, navigate, location.state, devMode]);
 
   if (loading) {
     return (
@@ -151,7 +166,8 @@ const ProtectedRoute = ({ children }) => {
     );
   }
 
-  if (!user && !location.state?.user) {
+  // Allow access in dev mode even without user
+  if (!user && !devMode && !location.state?.user) {
     return null;
   }
 

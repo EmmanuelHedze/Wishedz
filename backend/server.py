@@ -384,6 +384,23 @@ class SongResponse(BaseModel):
     lyrics: str
     is_favorite: bool = False
 
+class SongMatch(BaseModel):
+    song_id: str
+    title: str
+    artist: str
+    album: Optional[str] = None
+    language: str
+    lyrics: str  # Song description/snippet
+    confidence: float  # 0-100 confidence score
+    is_favorite: bool = False
+
+class IdentifyResponse(BaseModel):
+    """Response with confidence score and alternatives when confidence < 80%"""
+    primary_match: SongMatch
+    needs_confirmation: bool = False  # True if confidence < 80%
+    alternatives: List[SongMatch] = []  # Top 3-5 alternatives if needs_confirmation
+    message: str = ""
+
 async def get_optional_user(request: Request) -> Optional[User]:
     """Get current user if authenticated, None otherwise"""
     return await get_current_user(request)

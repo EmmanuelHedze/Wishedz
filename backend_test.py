@@ -186,6 +186,18 @@ class HumLyricsAPITester:
         
         return identify_success and search_success
 
+    def test_audio_transcribe_endpoint(self):
+        """Test audio transcribe endpoint without file"""
+        # Test with missing file parameter
+        success, response = self.run_test(
+            "Audio Transcribe - Missing File",
+            "POST",
+            "/audio/transcribe",
+            422  # Unprocessable Entity for missing required file
+        )
+        
+        return success
+
     def test_invalid_endpoints(self):
         """Test invalid endpoints return 404"""
         invalid_endpoints = [

@@ -15,6 +15,9 @@ import base64
 import io
 
 ROOT_DIR = Path(__file__).parent
+
+# Developer testing mode - set to True to bypass credits
+DEV_MODE = os.environ.get("DEV_MODE", "true").lower() == "true"
 load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
@@ -132,6 +135,17 @@ async def require_auth(request: Request) -> User:
 async def require_credits(request: Request) -> User:
     """Require authenticated user with credits"""
     user = await require_auth(request)
+    if not DEV_MODE and user.credits <= 0:
+        raise HTTPException(status_code=402, detail="Insufficient credits")
+    return user
+
+async def optional_credits(request: Request) -> Optional[User]:
+    """Get user if authenticated, works in dev mode without auth"""
+    user = await get_current_user(request)
+    if DEV_MODE:
+        return user  # Allow None in dev mode
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
     if user.credits <= 0:
         raise HTTPException(status_code=402, detail="Insufficient credits")
     return user
@@ -857,7 +871,39 @@ async def stripe_webhook(request: Request):
 
 @api_router.get("/")
 async def root():
-    return {"message": "Hum to Lyrics API", "version": "1.0.0"}
+    return {"message": "Hum to Lyrics API", "version": "1.0.0", "dev_mode": DEV_MODE}
+
+@api_router.get("/dev-status")
+async def dev_status():
+    """Check if dev mode is enabled"""
+    return {"dev_mode": DEV_MODE}
+
+# ============ AUDIO TRANSCRIPTION ============
+
+@api_router.post("/audio/transcribe")
+async def transcribe_audio(file: UploadFile = File(...)):
+    """Transcribe hummed audio to text description using Whisper"""
+    from emergentintegrations.llm.openai import OpenAIWhisper
+    
+    try:
+        audio_bytes = await file.read()
+        
+        whisper = OpenAIWhisper(api_key=os.environ.get("EMERGENT_LLM_KEY"))
+        
+        # Transcribe the audio
+        transcription = await whisper.transcribe(
+            audio_bytes=audio_bytes,
+            model="whisper-1",
+            language="en",
+            prompt="This is someone humming or singing a melody. Describe what you hear including any words, rhythm patterns, or melody descriptions."
+        )
+        
+        return {"transcription": transcription, "success": True}
+        
+    except Exception as e:
+        logger.error(f"Transcription error: {e}")
+        # Return a helpful message if transcription fails
+        return {"transcription": "", "success": False, "error": str(e)}
 
 # Include router
 app.include_router(api_router)

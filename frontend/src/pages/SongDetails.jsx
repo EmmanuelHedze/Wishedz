@@ -185,9 +185,9 @@ const SongDetails = () => {
                 </div>
               </Card>
 
-              {/* Lyrics */}
+              {/* Song Description */}
               <Card className="glass p-8">
-                <h2 className="font-heading font-semibold text-xl mb-6">Lyrics</h2>
+                <h2 className="font-heading font-semibold text-xl mb-6">About This Song</h2>
                 <div className="lyrics-container max-h-[60vh] overflow-y-auto pr-4">
                   {song.lyrics.split('\n').map((line, index) => (
                     <p 

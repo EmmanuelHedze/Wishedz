@@ -1,10 +1,12 @@
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/App';
 import { Button } from '@/components/ui/button';
-import { Mic, Music, Volume2, Globe, Sparkles, ChevronRight } from 'lucide-react';
+import { Mic, Music, Volume2, Globe, Sparkles, ChevronRight, Code } from 'lucide-react';
 
 const Landing = () => {
-  const { login, user } = useAuth();
+  const { login, user, devMode } = useAuth();
+  const navigate = useNavigate();
 
   const features = [
     {
@@ -107,7 +109,7 @@ const Landing = () => {
           >
             <Button
               data-testid="start-humming-btn"
-              onClick={login}
+              onClick={devMode ? () => navigate('/hum') : login}
               size="lg"
               className="bg-gradient-to-r from-primary to-accent hover:opacity-90 rounded-full px-8 py-6 text-lg font-semibold glow-primary"
             >
@@ -116,7 +118,7 @@ const Landing = () => {
             </Button>
             <Button
               data-testid="search-lyrics-btn"
-              onClick={login}
+              onClick={devMode ? () => navigate('/search') : login}
               variant="outline"
               size="lg"
               className="border-white/20 hover:bg-white/5 rounded-full px-8 py-6 text-lg"
@@ -124,6 +126,21 @@ const Landing = () => {
               Search Lyrics
             </Button>
           </motion.div>
+
+          {/* Dev Mode Banner */}
+          {devMode && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4 }}
+              className="mt-8"
+            >
+              <div className="inline-flex items-center gap-2 bg-success/20 border border-success/30 rounded-full px-4 py-2 text-sm text-success">
+                <Code className="w-4 h-4" />
+                Dev Mode Active - No login required
+              </div>
+            </motion.div>
+          )}
 
           {/* Stats */}
           <motion.div

@@ -211,6 +211,7 @@ def main():
     # Test basic endpoints
     print("\n📋 BASIC ENDPOINT TESTS")
     tester.test_root_endpoint()
+    tester.test_dev_status()
     tester.test_packages_endpoint()
     
     # Test authentication
@@ -220,6 +221,9 @@ def main():
     # Test protected endpoints
     print("\n🛡️  PROTECTED ENDPOINT TESTS") 
     tester.test_protected_endpoints_unauthorized()
+    
+    # Test demo endpoints
+    tester.test_demo_endpoints()
     
     # Test invalid endpoints
     print("\n❌ INVALID ENDPOINT TESTS")

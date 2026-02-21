@@ -40,6 +40,22 @@ client = AsyncIOMotorClient(
 )
 db = client[DB_NAME]
 
+# MongoDB connection helper with retry logic
+async def ensure_db_connection(max_retries: int = 3, retry_delay: int = 2):
+    """Ensure MongoDB connection with retry logic"""
+    for attempt in range(max_retries):
+        try:
+            await client.admin.command('ping')
+            return True
+        except Exception as e:
+            if attempt < max_retries - 1:
+                print(f"MongoDB connection attempt {attempt + 1} failed: {e}. Retrying in {retry_delay}s...")
+                await asyncio.sleep(retry_delay)
+            else:
+                print(f"MongoDB connection failed after {max_retries} attempts: {e}")
+                return False
+    return False
+
 # Security
 security = HTTPBearer()
 JWT_SECRET = os.getenv("JWT_SECRET", "your-secret-key-change-in-production")

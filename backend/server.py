@@ -10,6 +10,7 @@ import jwt
 import bcrypt
 from bson import ObjectId
 import base64
+import asyncio
 
 app = FastAPI(title="VoxStage AI Karaoke API")
 

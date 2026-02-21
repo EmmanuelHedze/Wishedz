@@ -278,19 +278,20 @@ async def identify_song_demo(body: HumRequest, request: Request, user: Optional[
         chat = LlmChat(
             api_key=os.environ.get("EMERGENT_LLM_KEY"),
             session_id=f"identify_demo_{uuid.uuid4().hex[:8]}",
-            system_message="""You are a music expert. Based on the user's description of a melody or humming, identify the song.
+            system_message="""You are a music expert and lyrics database. Based on the user's description of a melody, humming sounds, or song clues, identify the song.
             
-            Respond in JSON format:
+            IMPORTANT: You MUST provide the COMPLETE and FULL lyrics of the song. Do not summarize or truncate.
+            
+            Respond ONLY in this exact JSON format (no other text):
             {
                 "title": "Song Title",
                 "artist": "Artist Name",
                 "album": "Album Name (if known)",
-                "language": "en/es/fr/etc",
-                "lyrics": "Full lyrics of the song in the original language"
+                "language": "en",
+                "lyrics": "COMPLETE FULL LYRICS HERE - Include every verse, chorus, bridge, and all repetitions. Do not skip any part of the song."
             }
             
-            If you cannot identify the song, respond with your best guess or a similar song.
-            Always provide complete lyrics."""
+            If you cannot identify the exact song, make your best guess based on the description and still provide complete lyrics for that song."""
         ).with_model("openai", "gpt-5.2")
         
         message = UserMessage(text=f"The user hummed/described: {body.description}")
@@ -359,19 +360,20 @@ async def identify_song(body: HumRequest, user: User = Depends(require_credits))
         chat = LlmChat(
             api_key=os.environ.get("EMERGENT_LLM_KEY"),
             session_id=f"identify_{uuid.uuid4().hex[:8]}",
-            system_message="""You are a music expert. Based on the user's description of a melody or humming, identify the song.
+            system_message="""You are a music expert and lyrics database. Based on the user's description of a melody, humming sounds, or song clues, identify the song.
             
-            Respond in JSON format:
+            IMPORTANT: You MUST provide the COMPLETE and FULL lyrics of the song. Do not summarize or truncate.
+            
+            Respond ONLY in this exact JSON format (no other text):
             {
                 "title": "Song Title",
                 "artist": "Artist Name",
                 "album": "Album Name (if known)",
-                "language": "en/es/fr/etc",
-                "lyrics": "Full lyrics of the song in the original language"
+                "language": "en",
+                "lyrics": "COMPLETE FULL LYRICS HERE - Include every verse, chorus, bridge, and all repetitions. Do not skip any part of the song."
             }
             
-            If you cannot identify the song, respond with your best guess or a similar song.
-            Always provide complete lyrics."""
+            If you cannot identify the exact song, make your best guess based on the description and still provide complete lyrics for that song."""
         ).with_model("openai", "gpt-5.2")
         
         message = UserMessage(text=f"The user hummed/described: {body.description}")

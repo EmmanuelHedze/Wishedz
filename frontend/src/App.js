@@ -27,9 +27,9 @@ export const useAuth = () => useContext(AuthContext);
 const checkDevMode = async () => {
   try {
     const response = await axios.get(`${API}/dev-status`);
-    return response.data.dev_mode;
+    return response.data;
   } catch {
-    return false;
+    return { dev_mode: false, use_mock_data: false };
   }
 };
 
@@ -37,11 +37,13 @@ const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [devMode, setDevMode] = useState(false);
+  const [useMockData, setUseMockData] = useState(false);
 
   const checkAuth = useCallback(async () => {
     // Check dev mode first
-    const isDev = await checkDevMode();
-    setDevMode(isDev);
+    const devStatus = await checkDevMode();
+    setDevMode(devStatus.dev_mode);
+    setUseMockData(devStatus.use_mock_data);
 
     // CRITICAL: If returning from OAuth callback, skip the /me check.
     // AuthCallback will exchange the session_id and establish the session first.
@@ -93,7 +95,7 @@ const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, login, logout, refreshUser, devMode }}>
+    <AuthContext.Provider value={{ user, setUser, loading, login, logout, refreshUser, devMode, useMockData }}>
       {children}
     </AuthContext.Provider>
   );

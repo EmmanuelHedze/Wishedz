@@ -1053,6 +1053,11 @@ const AppContent = () => {
     }
   };
 
+  const handleShare = (station) => {
+    setShareStation(station);
+    setShowShare(true);
+  };
+
   return (
     <div className="app-container">
       <Sidebar currentPage={currentPage} onNavigate={handleNavigate} />
@@ -1071,6 +1076,7 @@ const AppContent = () => {
                 favorites={favorites}
                 onToggleFavorite={handleToggleFavorite}
                 userSettings={userSettings}
+                onShare={handleShare}
               />
             } 
           />
@@ -1083,6 +1089,7 @@ const AppContent = () => {
                 isPlaying={isPlaying}
                 favorites={favorites}
                 onToggleFavorite={handleToggleFavorite}
+                onShare={handleShare}
               />
             } 
           />

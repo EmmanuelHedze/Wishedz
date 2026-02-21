@@ -569,6 +569,7 @@ const BrowsePage = ({ onPlay, currentStation, isPlaying, favorites, onToggleFavo
               isFavorite={favorites.some(f => f.station_id === station.stationuuid)}
               onToggleFavorite={onToggleFavorite}
               isCurrentPlaying={currentStation?.stationuuid === station.stationuuid && isPlaying}
+              onShare={onShare}
             />
           ))}
         </div>
@@ -578,7 +579,7 @@ const BrowsePage = ({ onPlay, currentStation, isPlaying, favorites, onToggleFavo
 };
 
 // Favorites Page
-const FavoritesPage = ({ favorites, onPlay, currentStation, isPlaying, onToggleFavorite }) => {
+const FavoritesPage = ({ favorites, onPlay, currentStation, isPlaying, onToggleFavorite, onShare }) => {
   const favStations = favorites.map(f => ({
     stationuuid: f.station_id,
     name: f.station_name,
@@ -609,6 +610,7 @@ const FavoritesPage = ({ favorites, onPlay, currentStation, isPlaying, onToggleF
               isFavorite={true}
               onToggleFavorite={onToggleFavorite}
               isCurrentPlaying={currentStation?.stationuuid === station.stationuuid && isPlaying}
+              onShare={onShare}
             />
           ))}
         </div>

@@ -882,23 +882,27 @@ async def dev_status():
 
 @api_router.post("/audio/transcribe")
 async def transcribe_audio(file: UploadFile = File(...)):
-    """Transcribe hummed audio to text description using Whisper"""
-    from emergentintegrations.llm.openai import OpenAIWhisper
+    """Transcribe hummed audio to text description using OpenAI Whisper"""
+    import openai
     
     try:
         audio_bytes = await file.read()
         
-        whisper = OpenAIWhisper(api_key=os.environ.get("EMERGENT_LLM_KEY"))
+        # Use OpenAI Whisper directly
+        client = openai.AsyncOpenAI(api_key=os.environ.get("EMERGENT_LLM_KEY"))
+        
+        # Create a file-like object from bytes
+        audio_file = io.BytesIO(audio_bytes)
+        audio_file.name = "recording.webm"
         
         # Transcribe the audio
-        transcription = await whisper.transcribe(
-            audio_bytes=audio_bytes,
+        transcription = await client.audio.transcriptions.create(
             model="whisper-1",
-            language="en",
-            prompt="This is someone humming or singing a melody. Describe what you hear including any words, rhythm patterns, or melody descriptions."
+            file=audio_file,
+            prompt="This is someone humming, singing, or describing a melody. Transcribe any words, sounds like 'la la la', 'da da da', 'hmm hmm', or melody descriptions."
         )
         
-        return {"transcription": transcription, "success": True}
+        return {"transcription": transcription.text, "success": True}
         
     except Exception as e:
         logger.error(f"Transcription error: {e}")

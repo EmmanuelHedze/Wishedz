@@ -253,8 +253,11 @@ async def root_health_check():
 # Auth Routes
 @app.post("/api/auth/register")
 async def register(user_data: UserRegister):
-    # Check if user exists
-    existing_user = await db.users.find_one({"email": user_data.email})
+    # Check if user exists (optimized query with projection)
+    existing_user = await db.users.find_one(
+        {"email": user_data.email},
+        {"_id": 1}
+    )
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
     

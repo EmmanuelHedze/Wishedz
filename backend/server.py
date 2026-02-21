@@ -278,20 +278,18 @@ async def identify_song_demo(body: HumRequest, request: Request, user: Optional[
         chat = LlmChat(
             api_key=os.environ.get("EMERGENT_LLM_KEY"),
             session_id=f"identify_demo_{uuid.uuid4().hex[:8]}",
-            system_message="""You are a music expert and lyrics database. Based on the user's description of a melody, humming sounds, or song clues, identify the song.
-            
-            IMPORTANT: You MUST provide the COMPLETE and FULL lyrics of the song. Do not summarize or truncate.
+            system_message="""You are a music expert. Based on the user's description of a melody, humming sounds, or song clues, identify the song.
             
             Respond ONLY in this exact JSON format (no other text):
             {
                 "title": "Song Title",
-                "artist": "Artist Name",
+                "artist": "Artist Name", 
                 "album": "Album Name (if known)",
                 "language": "en",
-                "lyrics": "COMPLETE FULL LYRICS HERE - Include every verse, chorus, bridge, and all repetitions. Do not skip any part of the song."
+                "lyrics": "Provide a detailed description of the song including: the theme, mood, what the song is about, notable musical elements, and key phrases or imagery from the song. Make it helpful for someone wanting to sing along by describing the song structure (verse, chorus, bridge) and emotional arc."
             }
             
-            If you cannot identify the exact song, make your best guess based on the description and still provide complete lyrics for that song."""
+            Describe the song's content, themes, and structure in detail to help users understand and enjoy the song."""
         ).with_model("openai", "gpt-5.2")
         
         message = UserMessage(text=f"The user hummed/described: {body.description}")
@@ -360,9 +358,7 @@ async def identify_song(body: HumRequest, user: User = Depends(require_credits))
         chat = LlmChat(
             api_key=os.environ.get("EMERGENT_LLM_KEY"),
             session_id=f"identify_{uuid.uuid4().hex[:8]}",
-            system_message="""You are a music expert and lyrics database. Based on the user's description of a melody, humming sounds, or song clues, identify the song.
-            
-            IMPORTANT: You MUST provide the COMPLETE and FULL lyrics of the song. Do not summarize or truncate.
+            system_message="""You are a music expert. Based on the user's description of a melody, humming sounds, or song clues, identify the song.
             
             Respond ONLY in this exact JSON format (no other text):
             {
@@ -370,10 +366,10 @@ async def identify_song(body: HumRequest, user: User = Depends(require_credits))
                 "artist": "Artist Name",
                 "album": "Album Name (if known)",
                 "language": "en",
-                "lyrics": "COMPLETE FULL LYRICS HERE - Include every verse, chorus, bridge, and all repetitions. Do not skip any part of the song."
+                "lyrics": "Provide a detailed description of the song including: the theme, mood, what the song is about, notable musical elements, and key phrases or imagery from the song. Make it helpful for someone wanting to sing along by describing the song structure (verse, chorus, bridge) and emotional arc."
             }
             
-            If you cannot identify the exact song, make your best guess based on the description and still provide complete lyrics for that song."""
+            Describe the song's content, themes, and structure in detail to help users understand and enjoy the song."""
         ).with_model("openai", "gpt-5.2")
         
         message = UserMessage(text=f"The user hummed/described: {body.description}")
@@ -446,9 +442,7 @@ async def search_lyrics_demo(body: LyricsSearchRequest, request: Request, user: 
         chat = LlmChat(
             api_key=os.environ.get("EMERGENT_LLM_KEY"),
             session_id=f"search_demo_{uuid.uuid4().hex[:8]}",
-            system_message=f"""You are a music expert and complete lyrics database. Find the song based on the user's query.
-            
-            IMPORTANT: You MUST provide the COMPLETE and FULL lyrics of the song in {body.language} language. Do not summarize or truncate.
+            system_message=f"""You are a music expert. Find the song based on the user's query.
             
             Respond ONLY in this exact JSON format (no other text):
             {{
@@ -456,10 +450,10 @@ async def search_lyrics_demo(body: LyricsSearchRequest, request: Request, user: 
                 "artist": "Artist Name",
                 "album": "Album Name (if known)",
                 "language": "{body.language}",
-                "lyrics": "COMPLETE FULL LYRICS HERE in {body.language} - Include every verse, chorus, bridge, and all repetitions. Do not skip any part."
+                "lyrics": "Provide a detailed description of the song in {body.language} including: the theme, mood, what the song is about, notable musical elements, the emotional journey, and song structure (verses, chorus, bridge). Help the user understand and connect with the song."
             }}
             
-            If the original song is in a different language, translate the complete lyrics to {body.language}."""
+            Describe the song's content, themes, and structure in {body.language} to help users understand and enjoy the song."""
         ).with_model("openai", "gpt-5.2")
         
         message = UserMessage(text=f"Find lyrics for: {body.query}")
@@ -528,9 +522,7 @@ async def search_lyrics(body: LyricsSearchRequest, user: User = Depends(require_
         chat = LlmChat(
             api_key=os.environ.get("EMERGENT_LLM_KEY"),
             session_id=f"search_{uuid.uuid4().hex[:8]}",
-            system_message=f"""You are a music expert and complete lyrics database. Find the song based on the user's query.
-            
-            IMPORTANT: You MUST provide the COMPLETE and FULL lyrics of the song in {body.language} language. Do not summarize or truncate.
+            system_message=f"""You are a music expert. Find the song based on the user's query.
             
             Respond ONLY in this exact JSON format (no other text):
             {{
@@ -538,10 +530,10 @@ async def search_lyrics(body: LyricsSearchRequest, user: User = Depends(require_
                 "artist": "Artist Name",
                 "album": "Album Name (if known)",
                 "language": "{body.language}",
-                "lyrics": "COMPLETE FULL LYRICS HERE in {body.language} - Include every verse, chorus, bridge, and all repetitions. Do not skip any part."
+                "lyrics": "Provide a detailed description of the song in {body.language} including: the theme, mood, what the song is about, notable musical elements, the emotional journey, and song structure (verses, chorus, bridge). Help the user understand and connect with the song."
             }}
             
-            If the original song is in a different language, translate the complete lyrics to {body.language}."""
+            Describe the song's content, themes, and structure in {body.language} to help users understand and enjoy the song."""
         ).with_model("openai", "gpt-5.2")
         
         message = UserMessage(text=f"Find lyrics for: {body.query}")

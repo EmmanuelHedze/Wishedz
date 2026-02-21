@@ -20,7 +20,7 @@ import {
 
 const SearchPage = () => {
   const navigate = useNavigate();
-  const { user, refreshUser, devMode } = useAuth();
+  const { user, refreshUser, devMode, useMockData } = useAuth();
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('en');
   const [loading, setLoading] = useState(false);
@@ -117,7 +117,7 @@ const SearchPage = () => {
             {devMode && !user && (
               <span className="flex items-center gap-1 text-success">
                 <Code className="w-4 h-4" />
-                Dev Mode
+                {useMockData ? 'Mock Data' : 'Dev Mode'}
               </span>
             )}
             {user && (

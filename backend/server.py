@@ -533,6 +533,32 @@ async def confirm_song_selection(song_id: str, request: Request, user: Optional[
 @api_router.post("/songs/identify-demo", response_model=SongResponse)
 async def identify_song_demo(body: HumRequest, request: Request, user: Optional[User] = Depends(get_optional_user)):
     """Identify a song - works without auth for demo"""
+    
+    # Use mock data in developer sandbox mode
+    if USE_MOCK_DATA:
+        matches = get_mock_matches(body.description)
+        if matches:
+            m = matches[0]
+            return SongResponse(
+                song_id=m["song_id"],
+                title=m["title"],
+                artist=m["artist"],
+                album=m["album"],
+                language=m["language"],
+                lyrics=m["lyrics"],
+                is_favorite=False
+            )
+        # Default mock response
+        return SongResponse(
+            song_id=f"mock_{uuid.uuid4().hex[:12]}",
+            title="Unknown Song",
+            artist="Unknown Artist",
+            album=None,
+            language="en",
+            lyrics="Could not identify the song from the description. Please try again with more details.",
+            is_favorite=False
+        )
+    
     from emergentintegrations.llm.chat import LlmChat, UserMessage
     
     try:

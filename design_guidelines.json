@@ -1,0 +1,100 @@
+{
+  "theme_strategy": {
+    "name": "Electric Karaoke (Midnight Velvet)",
+    "mode": "dark",
+    "emotional_goal": "Magic, Intimacy, Tech-Excitement",
+    "base_vibe": "Void Violet meets Neon Pulse"
+  },
+  "typography": {
+    "headings": {
+      "family": "Space Grotesk, sans-serif",
+      "weights": ["700", "900"],
+      "tracking": "-0.04em",
+      "usage": "Hero titles, Section headers, Song titles"
+    },
+    "body": {
+      "family": "Outfit, sans-serif",
+      "weights": ["300", "400", "500"],
+      "usage": "Lyrics, UI text, descriptions"
+    },
+    "mono": {
+      "family": "JetBrains Mono, monospace",
+      "usage": "Timestamps, Tech stats, metadata"
+    }
+  },
+  "colors": {
+    "palette": {
+      "background": "#05050A",
+      "surface": "#12121A",
+      "surface_highlight": "#1E1E2E",
+      "primary": "#7000FF",
+      "primary_glow": "rgba(112, 0, 255, 0.5)",
+      "secondary": "#00E0FF",
+      "secondary_glow": "rgba(0, 224, 255, 0.5)",
+      "accent": "#FF0099",
+      "success": "#00FF94",
+      "text_primary": "#FFFFFF",
+      "text_secondary": "#A1A1AA",
+      "border": "rgba(255, 255, 255, 0.1)"
+    },
+    "gradients": {
+      "hero_glow": "radial-gradient(circle at center, rgba(112, 0, 255, 0.4) 0%, rgba(5, 5, 10, 0) 70%)",
+      "hum_active": "conic-gradient(from 0deg, #7000FF, #00E0FF, #FF0099, #7000FF)"
+    }
+  },
+  "layout_strategies": {
+    "grid_system": "Bento Grid (Mode A for Marketing, Mode B for Dashboard)",
+    "spacing": "Generous (2x standard). Use p-8 to p-12 for sections.",
+    "container_style": "Glassmorphism with 1px border-white/10",
+    "mobile_first": "Stack vertically, use generous padding to prevent thumb errors."
+  },
+  "visual_enhancers": {
+    "glassmorphism": {
+      "nav": "bg-[#05050A]/80 backdrop-blur-xl border-b border-white/10",
+      "card": "bg-white/5 backdrop-blur-lg border border-white/10 shadow-xl"
+    },
+    "effects": {
+      "glow": "drop-shadow-[0_0_15px_rgba(112,0,255,0.5)]",
+      "noise": "url('/assets/noise.png') opacity-5 mix-blend-overlay"
+    }
+  },
+  "components": {
+    "hum_button": {
+      "description": "The core interaction. A massive, central orb.",
+      "styles": "w-48 h-48 rounded-full bg-gradient-to-tr from-primary to-accent shadow-[0_0_50px_rgba(112,0,255,0.6)] animate-pulse",
+      "interaction": "Expands to w-64 h-64 on press. Emits 'ripple' waves."
+    },
+    "lyrics_card": {
+      "description": "Karaoke style display.",
+      "styles": "text-2xl md:text-4xl font-bold leading-relaxed text-center",
+      "active_line": "text-white scale-105 transition-all duration-300",
+      "inactive_line": "text-white/30 blur-[1px] scale-100"
+    },
+    "visualizer": {
+      "type": "Canvas/CSS",
+      "style": "Circular waveform or organic blobs. Colors: Cyan -> Purple -> Pink based on volume."
+    }
+  },
+  "assets": {
+    "icons": "Lucide React (Default)",
+    "images": {
+      "hero_bg": "https://images.unsplash.com/photo-1759771963975-8a4885446f1f",
+      "feature_singing": "https://images.pexels.com/photos/7519052/pexels-photo-7519052.jpeg",
+      "feature_ai": "https://images.pexels.com/photos/17483869/pexels-photo-17483869.jpeg"
+    }
+  },
+  "universal_guidelines": [
+    "Do not use generic gradients.",
+    "Use 'Space Grotesk' for all headings.",
+    "Ensure 200% spacing between sections.",
+    "Buttons must be pill-shaped or sharp rectangles, never default rounded-md.",
+    "Use 'sonner' for toasts.",
+    "Use 'framer-motion' for all entrance animations."
+  ],
+  "instructions_to_main_agent": [
+    "Install 'framer-motion', 'clsx', 'tailwind-merge' if missing.",
+    "Set body background to #05050A immediately.",
+    "Configure Tailwind theme colors to match the palette.",
+    "Create the 'Hum' page as the main priority interaction."
+  ]
+}

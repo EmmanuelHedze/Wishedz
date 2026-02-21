@@ -185,6 +185,157 @@ class HumLyricsAPITester:
                 search_success = False
         
         return identify_success and search_success
+    
+    def test_identify_with_alternatives_endpoint(self):
+        """Test NEW identify-with-alternatives endpoint with confidence scoring"""
+        print("\n🎯 NEW FEATURES - IDENTIFY WITH ALTERNATIVES")
+        
+        # Test high confidence scenario (exact song match)
+        high_conf_success, high_conf_response = self.run_test(
+            "Identify With Alternatives - High Confidence",
+            "POST",
+            "/songs/identify-with-alternatives",
+            200,
+            data={"description": "Bohemian Rhapsody by Queen"}
+        )
+        
+        if high_conf_success and isinstance(high_conf_response, dict):
+            required_fields = ["primary_match", "needs_confirmation", "alternatives", "message"]
+            missing_fields = [field for field in required_fields if field not in high_conf_response]
+            if not missing_fields:
+                print(f"   ✓ All required response fields present")
+                
+                # Check primary_match structure
+                primary = high_conf_response.get("primary_match", {})
+                match_fields = ["song_id", "title", "artist", "confidence"]
+                missing_match_fields = [field for field in match_fields if field not in primary]
+                
+                if not missing_match_fields:
+                    print(f"   ✓ Primary match has all required fields")
+                    confidence = primary.get("confidence", 0)
+                    needs_confirmation = high_conf_response.get("needs_confirmation", True)
+                    
+                    # Check confidence logic
+                    if confidence >= 80 and not needs_confirmation:
+                        print(f"   ✓ High confidence logic working (confidence: {confidence}%, needs_confirmation: {needs_confirmation})")
+                    elif confidence < 80 and needs_confirmation:
+                        print(f"   ✓ Low confidence logic working (confidence: {confidence}%, needs_confirmation: {needs_confirmation})")
+                    else:
+                        print(f"   ❌ Confidence logic issue (confidence: {confidence}%, needs_confirmation: {needs_confirmation})")
+                        high_conf_success = False
+                else:
+                    print(f"   ❌ Primary match missing fields: {missing_match_fields}")
+                    high_conf_success = False
+            else:
+                print(f"   ❌ Missing response fields: {missing_fields}")
+                high_conf_success = False
+        
+        # Test low confidence scenario (vague description)
+        low_conf_success, low_conf_response = self.run_test(
+            "Identify With Alternatives - Low Confidence", 
+            "POST",
+            "/songs/identify-with-alternatives",
+            200,
+            data={"description": "a song that goes la la la"}
+        )
+        
+        if low_conf_success and isinstance(low_conf_response, dict):
+            needs_confirmation = low_conf_response.get("needs_confirmation", False)
+            alternatives = low_conf_response.get("alternatives", [])
+            
+            if needs_confirmation and len(alternatives) > 0:
+                print(f"   ✓ Low confidence response includes alternatives ({len(alternatives)} options)")
+                
+                # Check alternatives structure
+                first_alt = alternatives[0] if alternatives else {}
+                alt_fields = ["song_id", "title", "artist", "confidence"]
+                missing_alt_fields = [field for field in alt_fields if field not in first_alt]
+                
+                if not missing_alt_fields:
+                    print(f"   ✓ Alternatives have correct structure")
+                else:
+                    print(f"   ❌ Alternatives missing fields: {missing_alt_fields}")
+                    low_conf_success = False
+            else:
+                print(f"   ⚠️  Expected needs_confirmation=true with alternatives, got: needs_confirmation={needs_confirmation}, alternatives={len(alternatives)}")
+        
+        return high_conf_success and low_conf_success
+    
+    def test_confirm_selection_endpoint(self):
+        """Test confirm-selection endpoint"""
+        print("\n✅ CONFIRM SELECTION TESTS")
+        
+        success, response = self.run_test(
+            "Confirm Song Selection",
+            "POST",
+            "/songs/confirm-selection?song_id=test_song_123",
+            200
+        )
+        
+        if success and isinstance(response, dict):
+            if response.get("confirmed") == True and response.get("song_id") == "test_song_123":
+                print(f"   ✓ Confirm selection working correctly")
+            else:
+                print(f"   ❌ Confirm selection response invalid: {response}")
+                success = False
+        
+        return success
+    
+    def test_mock_data_functionality(self):
+        """Test mock data functionality when USE_MOCK_DATA=true"""
+        print("\n🎭 MOCK DATA FUNCTIONALITY TESTS")
+        
+        # First check current dev-status to see mock data setting
+        dev_success, dev_response = self.run_test(
+            "Check Mock Data Status",
+            "GET", 
+            "/dev-status",
+            200
+        )
+        
+        if dev_success:
+            use_mock_data = dev_response.get("use_mock_data", False)
+            print(f"   Current USE_MOCK_DATA setting: {use_mock_data}")
+            
+            if use_mock_data:
+                print("   ✓ Mock data is enabled, testing instant response...")
+                
+                # Test that mock data returns instantly
+                import time
+                start_time = time.time()
+                
+                mock_success, mock_response = self.run_test(
+                    "Mock Data Speed Test",
+                    "POST",
+                    "/songs/identify-with-alternatives", 
+                    200,
+                    data={"description": "Bohemian Rhapsody"}
+                )
+                
+                end_time = time.time()
+                response_time = end_time - start_time
+                
+                if mock_success:
+                    if response_time < 2.0:  # Should be instant for mock data
+                        print(f"   ✓ Mock data returned instantly ({response_time:.2f}s)")
+                    else:
+                        print(f"   ❌ Mock data took too long ({response_time:.2f}s), may be calling real API")
+                        mock_success = False
+                        
+                    # Check if response contains mock data characteristics
+                    primary = mock_response.get("primary_match", {})
+                    song_id = primary.get("song_id", "")
+                    if "mock_" in song_id:
+                        print(f"   ✓ Response contains mock data identifier")
+                    else:
+                        print(f"   ⚠️  Response may not be using mock data (song_id: {song_id})")
+                
+                return mock_success
+            else:
+                print("   ⚠️  Mock data is disabled, skipping mock-specific tests")
+                return True  # Not an error if mock data is disabled
+        
+        return False
 
     def test_audio_transcribe_endpoint(self):
         """Test audio transcribe endpoint without file"""

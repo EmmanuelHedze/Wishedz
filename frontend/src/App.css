@@ -1,34 +1,185 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+.App {
+  min-height: 100vh;
+  background-color: #05050A;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+/* Hum Button Styles */
+.hum-button {
+  position: relative;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7000FF 0%, #FF0099 100%);
+  box-shadow: 0 0 50px rgba(112, 0, 255, 0.6);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+.hum-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 80px rgba(112, 0, 255, 0.8);
 }
 
-.App-link {
-    color: #61dafb;
+.hum-button.recording {
+  width: 14rem;
+  height: 14rem;
+  animation: pulse-record 1.5s ease-in-out infinite;
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+@keyframes pulse-record {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 50px rgba(255, 0, 153, 0.6);
+  }
+  50% {
+    transform: scale(1.1);
+    box-shadow: 0 0 100px rgba(255, 0, 153, 1);
+  }
+}
+
+/* Ripple Effect */
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(112, 0, 255, 0.5);
+  animation: ripple-effect 2s ease-out infinite;
+}
+
+@keyframes ripple-effect {
+  0% {
+    width: 100%;
+    height: 100%;
+    opacity: 1;
+  }
+  100% {
+    width: 200%;
+    height: 200%;
+    opacity: 0;
+  }
+}
+
+/* Voice Selector */
+.voice-option {
+  padding: 0.75rem 1.5rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.voice-option:hover {
+  background: rgba(112, 0, 255, 0.2);
+  border-color: #7000FF;
+}
+
+.voice-option.selected {
+  background: #7000FF;
+  border-color: #7000FF;
+  box-shadow: 0 0 20px rgba(112, 0, 255, 0.5);
+}
+
+/* Lyrics Display */
+.lyrics-container {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 2rem;
+}
+
+.lyrics-line {
+  font-size: 1.5rem;
+  line-height: 2;
+  opacity: 0.6;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.lyrics-line:hover {
+  opacity: 1;
+  color: #00E0FF;
+}
+
+.lyrics-line.highlight {
+  opacity: 1;
+  color: #ffffff;
+  font-weight: 600;
+  transform: scale(1.02);
+}
+
+/* Audio Visualizer */
+.visualizer-bar {
+  background: linear-gradient(to top, #7000FF, #00E0FF);
+  border-radius: 4px;
+  transition: height 0.1s ease;
+}
+
+/* Nav Styles */
+.nav-link {
+  position: relative;
+  color: #A1A1AA;
+  transition: color 0.2s ease;
+}
+
+.nav-link:hover {
+  color: #ffffff;
+}
+
+.nav-link.active {
+  color: #ffffff;
+}
+
+.nav-link.active::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, #7000FF, #00E0FF);
+  border-radius: 1px;
+}
+
+/* Credit Badge */
+.credit-badge {
+  background: linear-gradient(135deg, #7000FF, #00E0FF);
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Package Card */
+.package-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 1rem;
+  padding: 2rem;
+  transition: all 0.3s ease;
+}
+
+.package-card:hover {
+  border-color: #7000FF;
+  box-shadow: 0 0 30px rgba(112, 0, 255, 0.3);
+  transform: translateY(-4px);
+}
+
+.package-card.popular {
+  border-color: #00E0FF;
+  position: relative;
+}
+
+.package-card.popular::before {
+  content: 'Most Popular';
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #7000FF, #00E0FF);
+  padding: 0.25rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
 }

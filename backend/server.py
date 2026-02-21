@@ -1,15 +1,18 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Depends, Response, UploadFile, File
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field
+from typing import List, Optional, Dict
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import httpx
+import base64
+import io
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,54 +22,677 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Create the main app
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Configure logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+# ============ MODELS ============
+
+class User(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    credits: int = 5  # Free credits on signup
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class UserSession(BaseModel):
+    session_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    session_token: str
+    expires_at: datetime
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Song(BaseModel):
+    song_id: str = Field(default_factory=lambda: f"song_{uuid.uuid4().hex[:12]}")
+    title: str
+    artist: str
+    album: Optional[str] = None
+    language: str = "en"
+    lyrics: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Favorite(BaseModel):
+    favorite_id: str = Field(default_factory=lambda: f"fav_{uuid.uuid4().hex[:12]}")
+    user_id: str
+    song_id: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class UsageHistory(BaseModel):
+    usage_id: str = Field(default_factory=lambda: f"usage_{uuid.uuid4().hex[:12]}")
+    user_id: str
+    action: str  # "hum_identify", "lyrics_search", "sing_along"
+    song_title: Optional[str] = None
+    credits_used: int = 1
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class PaymentTransaction(BaseModel):
+    transaction_id: str = Field(default_factory=lambda: f"txn_{uuid.uuid4().hex[:12]}")
+    user_id: Optional[str] = None
+    email: Optional[str] = None
+    session_id: str
+    amount: float
+    currency: str = "usd"
+    credits: int
+    status: str = "pending"  # pending, paid, failed, expired
+    payment_status: str = "initiated"
+    metadata: Optional[Dict] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Credit packages
+CREDIT_PACKAGES = {
+    "starter": {"credits": 10, "amount": 0.99, "name": "Starter Pack"},
+    "popular": {"credits": 50, "amount": 3.99, "name": "Popular Pack"},
+    "pro": {"credits": 150, "amount": 9.99, "name": "Pro Pack"}
+}
+
+# ============ AUTH HELPERS ============
+
+async def get_current_user(request: Request) -> Optional[User]:
+    """Get current user from session token in cookie or header"""
+    session_token = request.cookies.get("session_token")
+    if not session_token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            session_token = auth_header.split(" ")[1]
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    if not session_token:
+        return None
+    
+    session = await db.user_sessions.find_one({"session_token": session_token}, {"_id": 0})
+    if not session:
+        return None
+    
+    # Check expiry
+    expires_at = session["expires_at"]
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        return None
+    
+    user = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
+    if not user:
+        return None
+    
+    return User(**user)
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+async def require_auth(request: Request) -> User:
+    """Require authenticated user"""
+    user = await get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user
 
-# Add your routes to the router instead of directly to app
+async def require_credits(request: Request) -> User:
+    """Require authenticated user with credits"""
+    user = await require_auth(request)
+    if user.credits <= 0:
+        raise HTTPException(status_code=402, detail="Insufficient credits")
+    return user
+
+async def deduct_credit(user_id: str, action: str, song_title: Optional[str] = None):
+    """Deduct 1 credit and log usage"""
+    await db.users.update_one({"user_id": user_id}, {"$inc": {"credits": -1}})
+    usage = UsageHistory(user_id=user_id, action=action, song_title=song_title)
+    await db.usage_history.insert_one(usage.model_dump())
+
+# ============ AUTH ENDPOINTS ============
+
+class SessionRequest(BaseModel):
+    session_id: str
+
+@api_router.post("/auth/session")
+async def exchange_session(request: Request, body: SessionRequest, response: Response):
+    """Exchange Emergent Auth session_id for user data and set cookie"""
+    try:
+        async with httpx.AsyncClient() as client_http:
+            resp = await client_http.get(
+                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": body.session_id}
+            )
+            if resp.status_code != 200:
+                raise HTTPException(status_code=401, detail="Invalid session")
+            
+            data = resp.json()
+    except Exception as e:
+        logger.error(f"Auth error: {e}")
+        raise HTTPException(status_code=401, detail="Authentication failed")
+    
+    # Check if user exists
+    existing_user = await db.users.find_one({"email": data["email"]}, {"_id": 0})
+    
+    if existing_user:
+        user_id = existing_user["user_id"]
+        # Update user info
+        await db.users.update_one(
+            {"user_id": user_id},
+            {"$set": {"name": data["name"], "picture": data.get("picture")}}
+        )
+    else:
+        # Create new user with 5 free credits
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        new_user = User(
+            user_id=user_id,
+            email=data["email"],
+            name=data["name"],
+            picture=data.get("picture"),
+            credits=5
+        )
+        user_doc = new_user.model_dump()
+        user_doc["created_at"] = user_doc["created_at"].isoformat()
+        await db.users.insert_one(user_doc)
+    
+    # Create session
+    session_token = data.get("session_token", str(uuid.uuid4()))
+    expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+    
+    session = UserSession(
+        user_id=user_id,
+        session_token=session_token,
+        expires_at=expires_at
+    )
+    session_doc = session.model_dump()
+    session_doc["created_at"] = session_doc["created_at"].isoformat()
+    session_doc["expires_at"] = session_doc["expires_at"].isoformat()
+    await db.user_sessions.insert_one(session_doc)
+    
+    # Set cookie
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        path="/",
+        max_age=7 * 24 * 60 * 60
+    )
+    
+    # Get updated user
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    return user
+
+@api_router.get("/auth/me")
+async def get_me(user: User = Depends(get_current_user)):
+    """Get current user info"""
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user.model_dump()
+
+@api_router.post("/auth/logout")
+async def logout(request: Request, response: Response):
+    """Logout and clear session"""
+    session_token = request.cookies.get("session_token")
+    if session_token:
+        await db.user_sessions.delete_one({"session_token": session_token})
+    response.delete_cookie(key="session_token", path="/")
+    return {"message": "Logged out"}
+
+# ============ SONG IDENTIFICATION ============
+
+class HumRequest(BaseModel):
+    description: str  # User's description of the hummed melody
+
+class LyricsSearchRequest(BaseModel):
+    query: str  # Song name, artist, or lyrics snippet
+    language: Optional[str] = "en"
+
+class SongResponse(BaseModel):
+    song_id: str
+    title: str
+    artist: str
+    album: Optional[str] = None
+    language: str
+    lyrics: str
+    is_favorite: bool = False
+
+@api_router.post("/songs/identify", response_model=SongResponse)
+async def identify_song(body: HumRequest, user: User = Depends(require_credits)):
+    """Identify a song from humming description using AI"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"identify_{uuid.uuid4().hex[:8]}",
+            system_message="""You are a music expert. Based on the user's description of a melody or humming, identify the song.
+            
+            Respond in JSON format:
+            {
+                "title": "Song Title",
+                "artist": "Artist Name",
+                "album": "Album Name (if known)",
+                "language": "en/es/fr/etc",
+                "lyrics": "Full lyrics of the song in the original language"
+            }
+            
+            If you cannot identify the song, respond with your best guess or a similar song.
+            Always provide complete lyrics."""
+        ).with_model("openai", "gpt-5.2")
+        
+        message = UserMessage(text=f"The user hummed/described: {body.description}")
+        response = await chat.send_message(message)
+        
+        # Parse response
+        import json
+        # Clean response if needed
+        response_text = response.strip()
+        if response_text.startswith("```json"):
+            response_text = response_text[7:]
+        if response_text.startswith("```"):
+            response_text = response_text[3:]
+        if response_text.endswith("```"):
+            response_text = response_text[:-3]
+        
+        song_data = json.loads(response_text.strip())
+        
+        # Create or find song
+        existing = await db.songs.find_one(
+            {"title": song_data["title"], "artist": song_data["artist"]},
+            {"_id": 0}
+        )
+        
+        if existing:
+            song_id = existing["song_id"]
+        else:
+            song_id = f"song_{uuid.uuid4().hex[:12]}"
+            song = Song(
+                song_id=song_id,
+                title=song_data["title"],
+                artist=song_data["artist"],
+                album=song_data.get("album"),
+                language=song_data.get("language", "en"),
+                lyrics=song_data["lyrics"]
+            )
+            song_doc = song.model_dump()
+            song_doc["created_at"] = song_doc["created_at"].isoformat()
+            await db.songs.insert_one(song_doc)
+        
+        # Deduct credit
+        await deduct_credit(user.user_id, "hum_identify", song_data["title"])
+        
+        # Check if favorite
+        fav = await db.favorites.find_one({"user_id": user.user_id, "song_id": song_id})
+        
+        return SongResponse(
+            song_id=song_id,
+            title=song_data["title"],
+            artist=song_data["artist"],
+            album=song_data.get("album"),
+            language=song_data.get("language", "en"),
+            lyrics=song_data["lyrics"],
+            is_favorite=fav is not None
+        )
+        
+    except json.JSONDecodeError as e:
+        logger.error(f"JSON parse error: {e}, response: {response}")
+        raise HTTPException(status_code=500, detail="Failed to parse AI response")
+    except Exception as e:
+        logger.error(f"Identify error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/songs/search", response_model=SongResponse)
+async def search_lyrics(body: LyricsSearchRequest, user: User = Depends(require_credits)):
+    """Search for song lyrics by name, artist, or snippet"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"search_{uuid.uuid4().hex[:8]}",
+            system_message=f"""You are a music expert. Find the song based on the user's query.
+            
+            Respond in JSON format:
+            {{
+                "title": "Song Title",
+                "artist": "Artist Name",
+                "album": "Album Name (if known)",
+                "language": "{body.language}",
+                "lyrics": "Full lyrics of the song in the specified language ({body.language})"
+            }}
+            
+            Provide the lyrics in {body.language} language. If the original song is in a different language, 
+            translate the lyrics to {body.language}.
+            Always provide complete lyrics."""
+        ).with_model("openai", "gpt-5.2")
+        
+        message = UserMessage(text=f"Find lyrics for: {body.query}")
+        response = await chat.send_message(message)
+        
+        # Parse response
+        import json
+        response_text = response.strip()
+        if response_text.startswith("```json"):
+            response_text = response_text[7:]
+        if response_text.startswith("```"):
+            response_text = response_text[3:]
+        if response_text.endswith("```"):
+            response_text = response_text[:-3]
+        
+        song_data = json.loads(response_text.strip())
+        
+        # Create or find song
+        existing = await db.songs.find_one(
+            {"title": song_data["title"], "artist": song_data["artist"]},
+            {"_id": 0}
+        )
+        
+        if existing:
+            song_id = existing["song_id"]
+            # Update lyrics if language changed
+            if existing.get("language") != body.language:
+                await db.songs.update_one(
+                    {"song_id": song_id},
+                    {"$set": {"lyrics": song_data["lyrics"], "language": body.language}}
+                )
+        else:
+            song_id = f"song_{uuid.uuid4().hex[:12]}"
+            song = Song(
+                song_id=song_id,
+                title=song_data["title"],
+                artist=song_data["artist"],
+                album=song_data.get("album"),
+                language=body.language,
+                lyrics=song_data["lyrics"]
+            )
+            song_doc = song.model_dump()
+            song_doc["created_at"] = song_doc["created_at"].isoformat()
+            await db.songs.insert_one(song_doc)
+        
+        # Deduct credit
+        await deduct_credit(user.user_id, "lyrics_search", song_data["title"])
+        
+        # Check if favorite
+        fav = await db.favorites.find_one({"user_id": user.user_id, "song_id": song_id})
+        
+        return SongResponse(
+            song_id=song_id,
+            title=song_data["title"],
+            artist=song_data["artist"],
+            album=song_data.get("album"),
+            language=body.language,
+            lyrics=song_data["lyrics"],
+            is_favorite=fav is not None
+        )
+        
+    except json.JSONDecodeError as e:
+        logger.error(f"JSON parse error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to parse AI response")
+    except Exception as e:
+        logger.error(f"Search error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============ AI SING-ALONG (TTS) ============
+
+class SingAlongRequest(BaseModel):
+    lyrics: str
+    voice: str = "nova"  # alloy, ash, coral, echo, fable, nova, onyx, sage, shimmer
+    speed: float = 1.0
+
+@api_router.post("/songs/sing-along")
+async def generate_sing_along(body: SingAlongRequest, user: User = Depends(require_credits)):
+    """Generate AI voice sing-along for lyrics"""
+    from emergentintegrations.llm.openai import OpenAITextToSpeech
+    
+    try:
+        # Limit lyrics length
+        lyrics_text = body.lyrics[:4000]  # TTS limit is 4096
+        
+        tts = OpenAITextToSpeech(api_key=os.environ.get("EMERGENT_LLM_KEY"))
+        
+        audio_bytes = await tts.generate_speech(
+            text=lyrics_text,
+            model="tts-1",
+            voice=body.voice,
+            speed=body.speed,
+            response_format="mp3"
+        )
+        
+        # Deduct credit
+        await deduct_credit(user.user_id, "sing_along")
+        
+        # Return as audio stream
+        return StreamingResponse(
+            io.BytesIO(audio_bytes),
+            media_type="audio/mpeg",
+            headers={"Content-Disposition": "attachment; filename=sing-along.mp3"}
+        )
+        
+    except Exception as e:
+        logger.error(f"TTS error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/songs/sing-along-base64")
+async def generate_sing_along_base64(body: SingAlongRequest, user: User = Depends(require_credits)):
+    """Generate AI voice sing-along and return as base64"""
+    from emergentintegrations.llm.openai import OpenAITextToSpeech
+    
+    try:
+        lyrics_text = body.lyrics[:4000]
+        
+        tts = OpenAITextToSpeech(api_key=os.environ.get("EMERGENT_LLM_KEY"))
+        
+        audio_base64 = await tts.generate_speech_base64(
+            text=lyrics_text,
+            model="tts-1",
+            voice=body.voice,
+            speed=body.speed
+        )
+        
+        # Deduct credit
+        await deduct_credit(user.user_id, "sing_along")
+        
+        return {"audio": audio_base64, "format": "mp3"}
+        
+    except Exception as e:
+        logger.error(f"TTS error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ============ FAVORITES ============
+
+@api_router.post("/favorites/{song_id}")
+async def add_favorite(song_id: str, user: User = Depends(require_auth)):
+    """Add song to favorites"""
+    existing = await db.favorites.find_one({"user_id": user.user_id, "song_id": song_id})
+    if existing:
+        return {"message": "Already in favorites"}
+    
+    fav = Favorite(user_id=user.user_id, song_id=song_id)
+    fav_doc = fav.model_dump()
+    fav_doc["created_at"] = fav_doc["created_at"].isoformat()
+    await db.favorites.insert_one(fav_doc)
+    return {"message": "Added to favorites"}
+
+@api_router.delete("/favorites/{song_id}")
+async def remove_favorite(song_id: str, user: User = Depends(require_auth)):
+    """Remove song from favorites"""
+    await db.favorites.delete_one({"user_id": user.user_id, "song_id": song_id})
+    return {"message": "Removed from favorites"}
+
+@api_router.get("/favorites", response_model=List[SongResponse])
+async def get_favorites(user: User = Depends(require_auth)):
+    """Get user's favorite songs"""
+    favorites = await db.favorites.find({"user_id": user.user_id}, {"_id": 0}).to_list(100)
+    songs = []
+    for fav in favorites:
+        song = await db.songs.find_one({"song_id": fav["song_id"]}, {"_id": 0})
+        if song:
+            songs.append(SongResponse(**song, is_favorite=True))
+    return songs
+
+# ============ HISTORY ============
+
+@api_router.get("/history")
+async def get_history(user: User = Depends(require_auth)):
+    """Get user's usage history"""
+    history = await db.usage_history.find(
+        {"user_id": user.user_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    for item in history:
+        if isinstance(item.get("created_at"), str):
+            item["created_at"] = datetime.fromisoformat(item["created_at"])
+    
+    return history
+
+# ============ PAYMENTS ============
+
+@api_router.get("/packages")
+async def get_packages():
+    """Get available credit packages"""
+    return CREDIT_PACKAGES
+
+class CheckoutRequest(BaseModel):
+    package_id: str
+    origin_url: str
+
+@api_router.post("/checkout")
+async def create_checkout(body: CheckoutRequest, request: Request, user: User = Depends(require_auth)):
+    """Create Stripe checkout session"""
+    from emergentintegrations.payments.stripe.checkout import StripeCheckout, CheckoutSessionRequest
+    
+    if body.package_id not in CREDIT_PACKAGES:
+        raise HTTPException(status_code=400, detail="Invalid package")
+    
+    package = CREDIT_PACKAGES[body.package_id]
+    
+    # Build URLs
+    success_url = f"{body.origin_url}/payment/success?session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{body.origin_url}/pricing"
+    
+    # Initialize Stripe
+    host_url = str(request.base_url).rstrip("/")
+    webhook_url = f"{host_url}/api/webhook/stripe"
+    
+    stripe_checkout = StripeCheckout(
+        api_key=os.environ.get("STRIPE_API_KEY"),
+        webhook_url=webhook_url
+    )
+    
+    checkout_request = CheckoutSessionRequest(
+        amount=float(package["amount"]),
+        currency="usd",
+        success_url=success_url,
+        cancel_url=cancel_url,
+        metadata={
+            "user_id": user.user_id,
+            "package_id": body.package_id,
+            "credits": str(package["credits"])
+        }
+    )
+    
+    session = await stripe_checkout.create_checkout_session(checkout_request)
+    
+    # Create payment transaction
+    txn = PaymentTransaction(
+        user_id=user.user_id,
+        email=user.email,
+        session_id=session.session_id,
+        amount=float(package["amount"]),
+        credits=package["credits"],
+        metadata={"package_id": body.package_id}
+    )
+    txn_doc = txn.model_dump()
+    txn_doc["created_at"] = txn_doc["created_at"].isoformat()
+    await db.payment_transactions.insert_one(txn_doc)
+    
+    return {"url": session.url, "session_id": session.session_id}
+
+@api_router.get("/checkout/status/{session_id}")
+async def get_checkout_status(session_id: str, user: User = Depends(require_auth)):
+    """Check checkout session status and add credits if paid"""
+    from emergentintegrations.payments.stripe.checkout import StripeCheckout
+    
+    stripe_checkout = StripeCheckout(
+        api_key=os.environ.get("STRIPE_API_KEY"),
+        webhook_url=""
+    )
+    
+    status = await stripe_checkout.get_checkout_status(session_id)
+    
+    # Get transaction
+    txn = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
+    if not txn:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    # If paid and not already processed
+    if status.payment_status == "paid" and txn["status"] != "paid":
+        # Add credits
+        credits_to_add = int(txn["credits"])
+        await db.users.update_one(
+            {"user_id": user.user_id},
+            {"$inc": {"credits": credits_to_add}}
+        )
+        
+        # Update transaction
+        await db.payment_transactions.update_one(
+            {"session_id": session_id},
+            {"$set": {"status": "paid", "payment_status": "paid"}}
+        )
+    elif status.status == "expired":
+        await db.payment_transactions.update_one(
+            {"session_id": session_id},
+            {"$set": {"status": "expired", "payment_status": "expired"}}
+        )
+    
+    # Get updated user
+    updated_user = await db.users.find_one({"user_id": user.user_id}, {"_id": 0})
+    
+    return {
+        "status": status.status,
+        "payment_status": status.payment_status,
+        "credits": updated_user["credits"] if updated_user else 0
+    }
+
+@api_router.post("/webhook/stripe")
+async def stripe_webhook(request: Request):
+    """Handle Stripe webhooks"""
+    from emergentintegrations.payments.stripe.checkout import StripeCheckout
+    
+    body = await request.body()
+    signature = request.headers.get("Stripe-Signature")
+    
+    stripe_checkout = StripeCheckout(
+        api_key=os.environ.get("STRIPE_API_KEY"),
+        webhook_url=""
+    )
+    
+    try:
+        webhook_response = await stripe_checkout.handle_webhook(body, signature)
+        
+        if webhook_response.payment_status == "paid":
+            session_id = webhook_response.session_id
+            
+            txn = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
+            if txn and txn["status"] != "paid":
+                # Add credits
+                await db.users.update_one(
+                    {"user_id": txn["user_id"]},
+                    {"$inc": {"credits": int(txn["credits"])}}
+                )
+                await db.payment_transactions.update_one(
+                    {"session_id": session_id},
+                    {"$set": {"status": "paid", "payment_status": "paid"}}
+                )
+        
+        return {"received": True}
+    except Exception as e:
+        logger.error(f"Webhook error: {e}")
+        return {"received": True}
+
+# ============ ROOT ENDPOINT ============
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Hum to Lyrics API", "version": "1.0.0"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
+# Include router
 app.include_router(api_router)
 
 app.add_middleware(
@@ -76,13 +702,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

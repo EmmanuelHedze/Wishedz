@@ -291,7 +291,11 @@ async def register(user_data: UserRegister):
 
 @app.post("/api/auth/login")
 async def login(credentials: UserLogin):
-    user = await db.users.find_one({"email": credentials.email})
+    # Fetch only required fields for login (optimized query)
+    user = await db.users.find_one(
+        {"email": credentials.email},
+        {"_id": 1, "email": 1, "password": 1, "name": 1, "subscription_tier": 1}
+    )
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     

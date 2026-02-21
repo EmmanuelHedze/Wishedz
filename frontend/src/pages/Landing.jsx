@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Mic, Music, Volume2, Globe, Sparkles, ChevronRight, Code } from 'lucide-react';
 
 const Landing = () => {
-  const { login, user, devMode } = useAuth();
+  const { login, user, devMode, useMockData } = useAuth();
   const navigate = useNavigate();
 
   const features = [
@@ -137,7 +137,7 @@ const Landing = () => {
             >
               <div className="inline-flex items-center gap-2 bg-success/20 border border-success/30 rounded-full px-4 py-2 text-sm text-success">
                 <Code className="w-4 h-4" />
-                Dev Mode Active - No login required
+                {useMockData ? 'Mock Data Mode - Instant Results, No API Costs' : 'Dev Mode Active - No login required'}
               </div>
             </motion.div>
           )}

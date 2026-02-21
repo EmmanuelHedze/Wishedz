@@ -70,6 +70,24 @@ class HumLyricsAPITester:
             200
         )
 
+    def test_dev_status(self):
+        """Test dev-status endpoint"""
+        success, response = self.run_test(
+            "Dev Status Endpoint",
+            "GET",
+            "/dev-status",
+            200
+        )
+        
+        if success and isinstance(response, dict):
+            if response.get("dev_mode") == True:
+                print(f"   ✓ Dev mode is correctly enabled: {response.get('dev_mode')}")
+            else:
+                print(f"   ❌ Dev mode not enabled or incorrect value: {response.get('dev_mode')}")
+                success = False
+        
+        return success, response
+
     def test_packages_endpoint(self):
         """Test credit packages endpoint"""
         success, response = self.run_test(

@@ -15,12 +15,12 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { 
-  Search, ArrowLeft, Music, Globe, Loader2, Sparkles, AlertCircle
+  Search, ArrowLeft, Music, Globe, Loader2, Sparkles, AlertCircle, Code
 } from 'lucide-react';
 
 const SearchPage = () => {
   const navigate = useNavigate();
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, devMode } = useAuth();
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('en');
   const [loading, setLoading] = useState(false);
@@ -52,7 +52,7 @@ const SearchPage = () => {
       return;
     }
 
-    if ((user?.credits || 0) <= 0) {
+    if (!devMode && (user?.credits || 0) <= 0) {
       toast.error('No credits remaining. Please purchase more.');
       navigate('/pricing');
       return;
@@ -60,13 +60,15 @@ const SearchPage = () => {
 
     setLoading(true);
     try {
+      // Use demo endpoint if not logged in
+      const endpoint = user ? '/songs/search' : '/songs/search-demo';
       const response = await axios.post(
-        `${API}/songs/search`,
+        `${API}${endpoint}`,
         { query: query.trim(), language },
         { withCredentials: true }
       );
       setResult(response.data);
-      await refreshUser();
+      if (user) await refreshUser();
       toast.success('Song found!');
     } catch (error) {
       console.error('Search error:', error);
@@ -97,7 +99,7 @@ const SearchPage = () => {
           <Button
             data-testid="back-btn"
             variant="ghost"
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate(user ? '/dashboard' : '/')}
             className="gap-2"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -112,8 +114,18 @@ const SearchPage = () => {
           </div>
 
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Credits:</span>
-            <span className="font-semibold text-secondary">{user?.credits || 0}</span>
+            {devMode && !user && (
+              <span className="flex items-center gap-1 text-success">
+                <Code className="w-4 h-4" />
+                Dev Mode
+              </span>
+            )}
+            {user && (
+              <>
+                <span className="text-muted-foreground">Credits:</span>
+                <span className="font-semibold text-secondary">{user?.credits || 0}</span>
+              </>
+            )}
           </div>
         </div>
       </nav>
@@ -207,13 +219,13 @@ const SearchPage = () => {
                   ) : (
                     <>
                       <Sparkles className="w-5 h-5 mr-2" />
-                      Search (1 credit)
+                      Search {!devMode && user && '(1 credit)'}
                     </>
                   )}
                 </Button>
               </form>
 
-              {(user?.credits || 0) <= 2 && (
+              {!devMode && user && (user?.credits || 0) <= 2 && (
                 <div className="mt-4 flex items-center gap-2 text-sm text-amber-400">
                   <AlertCircle className="w-4 h-4" />
                   <span>Low credits! <button onClick={() => navigate('/pricing')} className="underline">Get more</button></span>

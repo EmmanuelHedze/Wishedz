@@ -422,6 +422,7 @@ const HomePage = ({ stations, loading, onPlay, currentStation, isPlaying, favori
                 isFavorite={favorites.some(f => f.station_id === station.stationuuid)}
                 onToggleFavorite={onToggleFavorite}
                 isCurrentPlaying={currentStation?.stationuuid === station.stationuuid && isPlaying}
+                onShare={onShare}
               />
             ))}
           </div>
@@ -446,6 +447,7 @@ const HomePage = ({ stations, loading, onPlay, currentStation, isPlaying, favori
                 isFavorite={favorites.some(f => f.station_id === station.stationuuid)}
                 onToggleFavorite={onToggleFavorite}
                 isCurrentPlaying={currentStation?.stationuuid === station.stationuuid && isPlaying}
+                onShare={onShare}
               />
             ))}
           </div>
@@ -456,7 +458,7 @@ const HomePage = ({ stations, loading, onPlay, currentStation, isPlaying, favori
 };
 
 // Browse Page
-const BrowsePage = ({ onPlay, currentStation, isPlaying, favorites, onToggleFavorite }) => {
+const BrowsePage = ({ onPlay, currentStation, isPlaying, favorites, onToggleFavorite, onShare }) => {
   const [stations, setStations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");

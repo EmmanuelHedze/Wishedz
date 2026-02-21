@@ -237,6 +237,10 @@ def main():
     # Test demo endpoints
     tester.test_demo_endpoints()
     
+    # Test audio transcription
+    print("\n🎤 AUDIO TRANSCRIPTION TESTS")
+    tester.test_audio_transcribe_endpoint()
+    
     # Test invalid endpoints
     print("\n❌ INVALID ENDPOINT TESTS")
     tester.test_invalid_endpoints()

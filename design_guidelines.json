@@ -1,0 +1,147 @@
+{
+  "design_system": {
+    "theme_name": "Polar Night",
+    "description": "A deep, atmospheric dark mode inspired by the Nordic winters and Aurora Borealis. Contrasts deep midnight blues with vibrant neon cyans, purples, and greens.",
+    "typography": {
+      "headings": {
+        "font_family": "Outfit",
+        "weights": ["300", "500", "700"],
+        "usage": "Use for all main titles, station names, and hero text. Tracking tight.",
+        "fallback": "sans-serif"
+      },
+      "body": {
+        "font_family": "Manrope",
+        "weights": ["400", "600"],
+        "usage": "Use for descriptions, news text, and UI elements. High legibility.",
+        "fallback": "sans-serif"
+      },
+      "mono": {
+        "font_family": "JetBrains Mono",
+        "weights": ["400"],
+        "usage": "Use for frequencies (e.g., 89.4 FM), technical stats, and timestamps.",
+        "fallback": "monospace"
+      }
+    },
+    "colors": {
+      "background": {
+        "default": "#050A14",
+        "paper": "#0F172A",
+        "subtle": "#1E293B"
+      },
+      "primary": {
+        "main": "#38BDF8",
+        "hover": "#0EA5E9",
+        "foreground": "#000000"
+      },
+      "secondary": {
+        "main": "#A78BFA",
+        "hover": "#8B5CF6",
+        "foreground": "#FFFFFF"
+      },
+      "accent": {
+        "aurora_green": "#34D399",
+        "aurora_purple": "#C084FC",
+        "magma_orange": "#FB923C"
+      },
+      "text": {
+        "primary": "#F8FAFC",
+        "secondary": "#94A3B8",
+        "muted": "#64748B"
+      },
+      "status": {
+        "success": "#4ADE80",
+        "error": "#F87171",
+        "warning": "#FBBF24"
+      }
+    },
+    "spacing": {
+      "scale": "tailwind",
+      "strategy": "Generous. Use p-6 and p-8 for cards. p-12 for section gaps."
+    },
+    "borders": {
+      "radius": {
+        "sm": "4px",
+        "md": "8px",
+        "lg": "16px",
+        "full": "9999px"
+      },
+      "style": "1px solid rgba(255, 255, 255, 0.1)",
+      "active": "1px solid rgba(56, 189, 248, 0.5)"
+    },
+    "shadows": {
+      "card": "0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.3)",
+      "glow": "0 0 15px rgba(56, 189, 248, 0.3)"
+    },
+    "visual_enhancers": {
+      "glassmorphism": {
+        "background": "rgba(15, 23, 42, 0.6)",
+        "backdrop_filter": "blur(12px)",
+        "border": "1px solid rgba(255, 255, 255, 0.1)"
+      },
+      "gradients": {
+        "aurora": "linear-gradient(135deg, rgba(5,10,20,1) 0%, rgba(15,23,42,1) 50%, rgba(20,30,50,1) 100%)",
+        "text_gradient": "linear-gradient(to right, #38BDF8, #A78BFA)"
+      }
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-primary-foreground hover:bg-primary/90 rounded-full px-8 py-3 font-semibold transition-all hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(56,189,248,0.4)]",
+      "secondary": "bg-secondary/10 text-secondary border border-secondary/20 hover:bg-secondary/20 rounded-full px-6 py-2 transition-all",
+      "ghost": "hover:bg-white/5 text-slate-300 hover:text-white rounded-lg px-4 py-2 transition-colors"
+    },
+    "cards": {
+      "station": "group relative overflow-hidden rounded-xl bg-slate-900/40 border border-white/5 backdrop-blur-sm p-6 hover:border-primary/30 transition-all hover:shadow-lg hover:-translate-y-1",
+      "news": "rounded-none border-l-2 border-primary bg-gradient-to-r from-slate-900/80 to-transparent p-6 hover:from-slate-800/80 transition-all"
+    },
+    "inputs": {
+      "search": "bg-slate-900/50 border border-white/10 rounded-full px-6 py-3 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all w-full"
+    },
+    "navigation": {
+      "sidebar": "fixed left-0 top-0 h-full w-20 flex flex-col items-center py-8 bg-slate-950/80 backdrop-blur-xl border-r border-white/5 z-50",
+      "bottom_player": "fixed bottom-0 left-0 w-full h-24 bg-slate-950/90 backdrop-blur-2xl border-t border-white/10 z-50 flex items-center px-8 justify-between"
+    }
+  },
+  "layout_strategies": {
+    "dashboard": "pl-24 pr-8 py-8 min-h-screen bg-[#050A14]",
+    "grid_system": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6",
+    "hero_section": "relative h-[50vh] flex items-center justify-center overflow-hidden mb-12 rounded-3xl mx-4 mt-4 border border-white/5"
+  },
+  "assets": {
+    "images": {
+      "hero_bg": "https://images.pexels.com/photos/23897319/pexels-photo-23897319.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "abstract_shapes": "https://images.pexels.com/photos/28428584/pexels-photo-28428584.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "studio_mic": "https://images.unsplash.com/photo-1718664485564-5988c09aa43f?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "happy_user": "https://images.unsplash.com/photo-1552223773-c263e2ad8807?crop=entropy&cs=srgb&fm=jpg&q=85"
+    },
+    "icons": {
+      "library": "lucide-react",
+      "style": "Stroke width 1.5px. Use 'Globe', 'Radio', 'Tv', 'Headphones', 'Languages' icons."
+    }
+  },
+  "motion": {
+    "transitions": "transition-all duration-300 ease-out",
+    "hover_effects": "hover:scale-[1.02] hover:shadow-xl",
+    "page_load": "animate-in fade-in slide-in-from-bottom-4 duration-700"
+  },
+  "instructions_to_main_agent": [
+    "Install 'lucide-react' for icons.",
+    "Install 'framer-motion' for complex animations if needed, otherwise use Tailwind animate.",
+    "Use the provided image URLs for specific sections.",
+    "Implement the 'Polar Night' theme by extending tailwind.config.js with the colors provided.",
+    "Create a 'Visualizer' component that mimics audio waves using CSS animations or a simple Canvas.",
+    "Ensure the 'Translation Overlay' text is large (text-xl), clear (font-manrope), and has a semi-transparent dark background for readability.",
+    "For the Station Browser, implement a grid layout with the 'StationCard' style defined above.",
+    "Use 'Outfit' font for all Headings (H1-H6) and 'Manrope' for body text. Add these via Google Fonts link in index.html.",
+    "Do NOT use standard HTML audio/video players. Build a custom UI wrapping the media element.",
+    "The Premium Purchase page should feel exclusive - use the 'abstract_shapes' image as a background with a glass morphism card on top."
+  ],
+  "universal_guidelines": [
+    "You tend to converge toward generic outputs. Avoid this.",
+    "Don't make generic centered layouts. Use asymmetry.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters.",
+    "Every interaction needs micro-animations.",
+    "Use 2-3x more spacing than feels comfortable."
+  ]
+}

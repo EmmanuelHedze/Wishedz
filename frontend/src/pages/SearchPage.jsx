@@ -140,10 +140,10 @@ const SearchPage = () => {
             <Search className="w-12 h-12 text-white" />
           </div>
           <h1 className="font-heading font-bold text-3xl sm:text-4xl mb-4">
-            Search Lyrics
+            Search Songs
           </h1>
           <p className="text-muted-foreground max-w-lg mx-auto">
-            Find any song by name, artist, or lyrics snippet. Get lyrics in your preferred language!
+            Find any song by name, artist, or description. Get song info in your preferred language!
           </p>
         </motion.div>
 

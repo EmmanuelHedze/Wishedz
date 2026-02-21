@@ -405,7 +405,7 @@ const HumPage = () => {
               </div>
 
               <div className="bg-surface rounded-xl p-6 mb-6">
-                <h3 className="font-semibold mb-4">Lyrics Preview</h3>
+                <h3 className="font-semibold mb-4">Song Description</h3>
                 <p className="text-muted-foreground whitespace-pre-line line-clamp-6">
                   {result.lyrics}
                 </p>
@@ -417,7 +417,7 @@ const HumPage = () => {
                   onClick={() => navigate(`/song/${result.song_id}`, { state: { song: result } })}
                   className="flex-1 bg-gradient-to-r from-primary to-accent hover:opacity-90 rounded-full"
                 >
-                  View Full Lyrics & Sing Along
+                  View Details & AI Sing Along
                 </Button>
                 <Button
                   data-testid="try-another-btn"

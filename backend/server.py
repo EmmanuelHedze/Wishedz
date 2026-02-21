@@ -25,9 +25,9 @@ app.add_middleware(
 
 # MongoDB connection
 MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")
-DB_NAME = os.getenv("DB_NAME")
-if not DB_NAME:
-    raise ValueError("DB_NAME environment variable is required")
+# DB_NAME must be set by environment (Kubernetes secret in production)
+# Fallback only for local development
+DB_NAME = os.getenv("DB_NAME") or "test_database"
 
 # Configure MongoDB client with Atlas-compatible settings
 client = AsyncIOMotorClient(

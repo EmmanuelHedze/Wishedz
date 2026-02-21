@@ -251,6 +251,91 @@ class SongResponse(BaseModel):
     lyrics: str
     is_favorite: bool = False
 
+async def get_optional_user(request: Request) -> Optional[User]:
+    """Get current user if authenticated, None otherwise"""
+    return await get_current_user(request)
+
+@api_router.post("/songs/identify-demo", response_model=SongResponse)
+async def identify_song_demo(body: HumRequest, request: Request, user: Optional[User] = Depends(get_optional_user)):
+    """Identify a song - works without auth for demo"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"identify_demo_{uuid.uuid4().hex[:8]}",
+            system_message="""You are a music expert. Based on the user's description of a melody or humming, identify the song.
+            
+            Respond in JSON format:
+            {
+                "title": "Song Title",
+                "artist": "Artist Name",
+                "album": "Album Name (if known)",
+                "language": "en/es/fr/etc",
+                "lyrics": "Full lyrics of the song in the original language"
+            }
+            
+            If you cannot identify the song, respond with your best guess or a similar song.
+            Always provide complete lyrics."""
+        ).with_model("openai", "gpt-5.2")
+        
+        message = UserMessage(text=f"The user hummed/described: {body.description}")
+        response = await chat.send_message(message)
+        
+        import json
+        response_text = response.strip()
+        if response_text.startswith("```json"):
+            response_text = response_text[7:]
+        if response_text.startswith("```"):
+            response_text = response_text[3:]
+        if response_text.endswith("```"):
+            response_text = response_text[:-3]
+        
+        song_data = json.loads(response_text.strip())
+        
+        song_id = f"song_{uuid.uuid4().hex[:12]}"
+        
+        # Only save to DB and deduct credits if user is logged in
+        if user:
+            existing = await db.songs.find_one(
+                {"title": song_data["title"], "artist": song_data["artist"]},
+                {"_id": 0}
+            )
+            if existing:
+                song_id = existing["song_id"]
+            else:
+                song = Song(
+                    song_id=song_id,
+                    title=song_data["title"],
+                    artist=song_data["artist"],
+                    album=song_data.get("album"),
+                    language=song_data.get("language", "en"),
+                    lyrics=song_data["lyrics"]
+                )
+                song_doc = song.model_dump()
+                song_doc["created_at"] = song_doc["created_at"].isoformat()
+                await db.songs.insert_one(song_doc)
+            
+            if user.credits > 0:
+                await deduct_credit(user.user_id, "hum_identify", song_data["title"])
+        
+        return SongResponse(
+            song_id=song_id,
+            title=song_data["title"],
+            artist=song_data["artist"],
+            album=song_data.get("album"),
+            language=song_data.get("language", "en"),
+            lyrics=song_data["lyrics"],
+            is_favorite=False
+        )
+        
+    except json.JSONDecodeError as e:
+        logger.error(f"JSON parse error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to parse AI response")
+    except Exception as e:
+        logger.error(f"Identify demo error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @api_router.post("/songs/identify", response_model=SongResponse)
 async def identify_song(body: HumRequest, user: User = Depends(require_credits)):
     """Identify a song from humming description using AI"""
@@ -334,6 +419,88 @@ async def identify_song(body: HumRequest, user: User = Depends(require_credits))
         raise HTTPException(status_code=500, detail="Failed to parse AI response")
     except Exception as e:
         logger.error(f"Identify error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/songs/search-demo", response_model=SongResponse)
+async def search_lyrics_demo(body: LyricsSearchRequest, request: Request, user: Optional[User] = Depends(get_optional_user)):
+    """Search for lyrics - works without auth for demo"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"search_demo_{uuid.uuid4().hex[:8]}",
+            system_message=f"""You are a music expert. Find the song based on the user's query.
+            
+            Respond in JSON format:
+            {{
+                "title": "Song Title",
+                "artist": "Artist Name",
+                "album": "Album Name (if known)",
+                "language": "{body.language}",
+                "lyrics": "Full lyrics of the song in the specified language ({body.language})"
+            }}
+            
+            Provide the lyrics in {body.language} language. If the original song is in a different language, 
+            translate the lyrics to {body.language}.
+            Always provide complete lyrics."""
+        ).with_model("openai", "gpt-5.2")
+        
+        message = UserMessage(text=f"Find lyrics for: {body.query}")
+        response = await chat.send_message(message)
+        
+        import json
+        response_text = response.strip()
+        if response_text.startswith("```json"):
+            response_text = response_text[7:]
+        if response_text.startswith("```"):
+            response_text = response_text[3:]
+        if response_text.endswith("```"):
+            response_text = response_text[:-3]
+        
+        song_data = json.loads(response_text.strip())
+        
+        song_id = f"song_{uuid.uuid4().hex[:12]}"
+        
+        # Only save to DB and deduct credits if user is logged in
+        if user:
+            existing = await db.songs.find_one(
+                {"title": song_data["title"], "artist": song_data["artist"]},
+                {"_id": 0}
+            )
+            if existing:
+                song_id = existing["song_id"]
+            else:
+                song = Song(
+                    song_id=song_id,
+                    title=song_data["title"],
+                    artist=song_data["artist"],
+                    album=song_data.get("album"),
+                    language=body.language,
+                    lyrics=song_data["lyrics"]
+                )
+                song_doc = song.model_dump()
+                song_doc["created_at"] = song_doc["created_at"].isoformat()
+                await db.songs.insert_one(song_doc)
+            
+            if user.credits > 0:
+                await deduct_credit(user.user_id, "lyrics_search", song_data["title"])
+        
+        return SongResponse(
+            song_id=song_id,
+            title=song_data["title"],
+            artist=song_data["artist"],
+            album=song_data.get("album"),
+            language=body.language,
+            lyrics=song_data["lyrics"],
+            is_favorite=False
+        )
+        
+    except json.JSONDecodeError as e:
+        logger.error(f"JSON parse error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to parse AI response")
+    except Exception as e:
+        logger.error(f"Search demo error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.post("/songs/search", response_model=SongResponse)

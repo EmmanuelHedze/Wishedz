@@ -161,3 +161,37 @@ Develop an app that streams Scandinavian news and radio/TV stations in English, 
    - Grants full premium access for testing
    - Shows "Premium Member - Demo Access" when activated
    - API endpoints: `/api/demo-access` and `/api/demo-access/deactivate/{device_id}`
+
+---
+## Update: Feb 22, 2026 (Session 4)
+
+### New Features Implemented:
+
+1. **TV/Tube Mode Interface (Default View)**
+   - Immersive full-screen streaming experience
+   - Large album artwork with blurred background
+   - Channel list sidebar with numbered stations
+   - Skip/Previous/Next/Play controls
+   - Volume slider and favorites button
+   - Fullscreen toggle
+   - Auto-hide controls (appear on mouse move)
+   - Featured regions: Nordic + African countries
+
+2. **Permanent Admin Access System**
+   - Admin codes: `ADMIN2026`, `MASTERKEY`, `NORDIC2026`
+   - Permanent premium access (never expires)
+   - Admin badge displayed in TV mode
+   - Cannot be deactivated via API
+   - Stored in MongoDB with `is_admin: true` and `permanent_access: true`
+
+3. **View Mode Persistence**
+   - TV mode is default on first visit
+   - User preference stored in localStorage
+   - Toggle button to switch between TV/Standard modes
+
+### Admin Codes Reference:
+| Code | Type | Expiry |
+|------|------|--------|
+| ADMIN2026 | Admin | Never |
+| MASTERKEY | Admin | Never |
+| NORDIC2026 | Demo | Session |

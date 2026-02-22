@@ -374,35 +374,53 @@ class DemoAccessRequest(BaseModel):
 @api_router.post("/demo-access")
 async def activate_demo_access(request: DemoAccessRequest):
     """Activate demo/free tier access for testing premium features"""
-    if request.access_code.upper() != DEMO_ACCESS_CODE:
+    code_upper = request.access_code.upper()
+    
+    # Check if it's an admin code (permanent access)
+    is_admin = code_upper in [c.upper() for c in ADMIN_CREDENTIALS["admin_codes"]]
+    
+    if not is_admin and code_upper != DEMO_ACCESS_CODE:
         raise HTTPException(status_code=400, detail="Invalid access code")
+    
+    # Determine access type
+    access_type = "admin" if is_admin else "demo"
     
     # Grant premium access
     await db.user_settings.update_one(
         {"device_id": request.device_id},
         {"$set": {
             "is_premium": True,
-            "premium_package": "demo",
-            "demo_activated_at": datetime.now(timezone.utc).isoformat()
+            "is_admin": is_admin,
+            "premium_package": access_type,
+            "access_activated_at": datetime.now(timezone.utc).isoformat(),
+            "permanent_access": is_admin  # Admin access never expires
         }},
         upsert=True
     )
     
+    message = "Admin access activated! Permanent premium access granted." if is_admin else "Demo access activated! Enjoy all premium features."
+    
     return {
         "success": True,
-        "message": "Demo access activated! Enjoy all premium features.",
-        "premium_package": "demo"
+        "message": message,
+        "premium_package": access_type,
+        "is_admin": is_admin,
+        "permanent": is_admin
     }
 
 @api_router.post("/demo-access/deactivate/{device_id}")
 async def deactivate_demo_access(device_id: str):
-    """Deactivate demo access"""
+    """Deactivate demo access (admin access cannot be deactivated)"""
+    settings = await db.user_settings.find_one({"device_id": device_id}, {"_id": 0})
+    
+    if settings and settings.get("is_admin"):
+        return {"success": False, "message": "Admin access cannot be deactivated"}
+    
     await db.user_settings.update_one(
         {"device_id": device_id},
-        {"$set": {"is_premium": False, "premium_package": None}}
+        {"$set": {"is_premium": False, "premium_package": None, "is_admin": False}}
     )
     return {"success": True, "message": "Demo access deactivated"}
-    return {"success": True}
 
 # Payment endpoints
 @api_router.get("/packages")

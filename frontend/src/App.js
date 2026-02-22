@@ -7,7 +7,8 @@ import {
   Radio, Tv, Globe, Languages, Heart, Settings, Play, Pause, 
   Volume2, VolumeX, Search, ChevronRight, Star, Sparkles,
   Headphones, Music, Zap, Crown, Check, ArrowRight, Home as HomeIcon,
-  RefreshCw, X, Share2, Copy, Twitter, Facebook, Link2, MessageCircle
+  RefreshCw, X, Share2, Copy, Twitter, Facebook, Link2, MessageCircle,
+  Key, Gift
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;

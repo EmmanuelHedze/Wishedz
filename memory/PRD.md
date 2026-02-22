@@ -137,3 +137,27 @@ Develop an app that streams Scandinavian news and radio/TV stations in English, 
   - Native share API (mobile)
 - **Auto-generated share text** with emoji and station info
 - **Shareable URLs** for viral distribution
+
+---
+## Update: Feb 22, 2026 (Session 3)
+
+### Changes Implemented:
+
+1. **Added African Countries to Station Selection**
+   - Ghana (GH)
+   - Nigeria (NG) 
+   - Kenya (KE)
+   - South Africa (ZA)
+   - Featured Countries dropdown group in Browse filter
+   - "African Vibes" section on Home page
+
+2. **UI Density Improvement**
+   - Reduced base font size from 16px to 14px
+   - Better information density across all pages
+
+3. **Demo Access / Free Tier Bypass**
+   - Demo code: `NORDIC2026`
+   - Located in Settings page
+   - Grants full premium access for testing
+   - Shows "Premium Member - Demo Access" when activated
+   - API endpoints: `/api/demo-access` and `/api/demo-access/deactivate/{device_id}`

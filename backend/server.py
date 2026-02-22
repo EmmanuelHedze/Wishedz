@@ -182,6 +182,50 @@ async def get_nordic_stations(limit: int = 100):
     all_stations.sort(key=lambda x: x.get("votes", 0), reverse=True)
     return all_stations[:limit]
 
+@api_router.get("/stations/african")
+async def get_african_stations(limit: int = 100):
+    """Get stations from African countries (Ghana, Nigeria, Kenya, South Africa)"""
+    all_stations = []
+    
+    async with httpx.AsyncClient() as client:
+        for country_code in AFRICAN_COUNTRIES:
+            try:
+                response = await client.get(
+                    f"{RADIO_BROWSER_API}/stations/bycountrycodeexact/{country_code}",
+                    params={"limit": limit // len(AFRICAN_COUNTRIES), "hidebroken": "true", "order": "votes", "reverse": "true"},
+                    timeout=10
+                )
+                if response.status_code == 200:
+                    all_stations.extend(response.json())
+            except Exception as e:
+                logger.error(f"Error fetching stations for {country_code}: {e}")
+    
+    # Sort by votes
+    all_stations.sort(key=lambda x: x.get("votes", 0), reverse=True)
+    return all_stations[:limit]
+
+@api_router.get("/stations/featured")
+async def get_featured_stations(limit: int = 100):
+    """Get stations from all featured countries (Nordic + African)"""
+    all_stations = []
+    
+    async with httpx.AsyncClient() as client:
+        for country_code in FEATURED_COUNTRIES:
+            try:
+                response = await client.get(
+                    f"{RADIO_BROWSER_API}/stations/bycountrycodeexact/{country_code}",
+                    params={"limit": limit // len(FEATURED_COUNTRIES), "hidebroken": "true", "order": "votes", "reverse": "true"},
+                    timeout=10
+                )
+                if response.status_code == 200:
+                    all_stations.extend(response.json())
+            except Exception as e:
+                logger.error(f"Error fetching stations for {country_code}: {e}")
+    
+    # Sort by votes
+    all_stations.sort(key=lambda x: x.get("votes", 0), reverse=True)
+    return all_stations[:limit]
+
 @api_router.get("/stations/top")
 async def get_top_stations(limit: int = 20):
     """Get top voted stations globally"""

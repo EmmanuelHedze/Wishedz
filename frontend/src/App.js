@@ -1171,6 +1171,15 @@ const AppContent = () => {
     }
   };
 
+  const handleDemoAccess = async (code) => {
+    const response = await axios.post(`${API}/demo-access`, {
+      device_id: deviceId,
+      access_code: code
+    });
+    setUserSettings({ ...userSettings, is_premium: true, premium_package: "demo" });
+    return response.data;
+  };
+
   const handleShare = (station) => {
     setShareStation(station);
     setShowShare(true);

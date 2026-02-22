@@ -470,6 +470,31 @@ const HomePage = ({ stations, loading, onPlay, currentStation, isPlaying, favori
           </div>
         </section>
       )}
+
+      {/* African Stations */}
+      {africanStations.length > 0 && (
+        <section className="section">
+          <div className="section-header">
+            <h2 className="section-title">
+              <Globe className="w-5 h-5 text-aurora-green" />
+              African Vibes
+            </h2>
+          </div>
+          <div className="stations-grid">
+            {africanStations.map((station) => (
+              <StationCard
+                key={station.stationuuid}
+                station={station}
+                onPlay={onPlay}
+                isFavorite={favorites.some(f => f.station_id === station.stationuuid)}
+                onToggleFavorite={onToggleFavorite}
+                isCurrentPlaying={currentStation?.stationuuid === station.stationuuid && isPlaying}
+                onShare={onShare}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

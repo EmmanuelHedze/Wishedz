@@ -379,7 +379,10 @@ const HomePage = ({ stations, loading, onPlay, currentStation, isPlaying, favori
   const featuredStations = stations.slice(0, 6);
   const nordicStations = stations.filter(s => 
     ["IS", "NO", "SE", "DK", "FI", "FO", "GL"].includes(s.countrycode)
-  ).slice(0, 8);
+  ).slice(0, 4);
+  const africanStations = stations.filter(s => 
+    ["GH", "NG", "KE", "ZA"].includes(s.countrycode)
+  ).slice(0, 4);
 
   return (
     <div className="page-content" data-testid="home-page">
@@ -396,7 +399,7 @@ const HomePage = ({ stations, loading, onPlay, currentStation, isPlaying, favori
               <span className="gradient-text">Nordic Stream</span>
             </h1>
             <p className="hero-subtitle">
-              Listen to radio stations from across Scandinavia and beyond. 
+              Listen to radio stations from across Scandinavia, Africa, and beyond. 
               Real-time translations in 7 languages.
             </p>
             {!userSettings?.is_premium && (

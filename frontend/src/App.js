@@ -860,12 +860,33 @@ const SuccessPage = () => {
 };
 
 // Settings Page
-const SettingsPage = ({ userSettings, onUpdateSettings }) => {
+const SettingsPage = ({ userSettings, onUpdateSettings, onDemoAccess }) => {
   const [language, setLanguage] = useState(userSettings?.preferred_language || "en");
+  const [demoCode, setDemoCode] = useState("");
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState("");
+  const [demoSuccess, setDemoSuccess] = useState(false);
 
   const handleLanguageChange = async (newLang) => {
     setLanguage(newLang);
     await onUpdateSettings({ preferred_language: newLang });
+  };
+
+  const handleDemoActivate = async () => {
+    if (!demoCode.trim()) {
+      setDemoError("Please enter an access code");
+      return;
+    }
+    setDemoLoading(true);
+    setDemoError("");
+    try {
+      await onDemoAccess(demoCode);
+      setDemoSuccess(true);
+      setDemoCode("");
+    } catch (e) {
+      setDemoError(e.response?.data?.detail || "Invalid access code");
+    }
+    setDemoLoading(false);
   };
 
   return (
@@ -900,7 +921,7 @@ const SettingsPage = ({ userSettings, onUpdateSettings }) => {
               <Crown className="w-8 h-8 text-yellow-400" />
               <div>
                 <h3>Premium Member</h3>
-                <p>Plan: {userSettings.premium_package}</p>
+                <p>Plan: {userSettings.premium_package === "demo" ? "Demo Access" : userSettings.premium_package}</p>
               </div>
             </>
           ) : (
@@ -914,6 +935,54 @@ const SettingsPage = ({ userSettings, onUpdateSettings }) => {
           )}
         </div>
       </div>
+
+      {/* Demo Access Section */}
+      {!userSettings?.is_premium && (
+        <div className="settings-section demo-section">
+          <h2>
+            <Gift className="w-5 h-5 text-aurora-green inline mr-2" />
+            Demo Access
+          </h2>
+          <p className="settings-desc">
+            Enter your demo access code to unlock all premium features for testing
+          </p>
+          
+          {demoSuccess ? (
+            <div className="demo-success" data-testid="demo-success">
+              <Check className="w-5 h-5 text-green-400" />
+              <span>Demo access activated! Refresh the page to see changes.</span>
+            </div>
+          ) : (
+            <div className="demo-form">
+              <input
+                type="text"
+                value={demoCode}
+                onChange={(e) => setDemoCode(e.target.value.toUpperCase())}
+                placeholder="Enter access code"
+                className="demo-input"
+                data-testid="demo-code-input"
+              />
+              <button
+                onClick={handleDemoActivate}
+                disabled={demoLoading}
+                className="demo-btn"
+                data-testid="demo-activate-btn"
+              >
+                {demoLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Key className="w-4 h-4" />}
+                <span>{demoLoading ? "Activating..." : "Activate"}</span>
+              </button>
+            </div>
+          )}
+          
+          {demoError && (
+            <p className="demo-error" data-testid="demo-error">{demoError}</p>
+          )}
+          
+          <p className="demo-hint">
+            Hint: The demo code is <code>NORDIC2026</code>
+          </p>
+        </div>
+      )}
     </div>
   );
 };

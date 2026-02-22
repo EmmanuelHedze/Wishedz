@@ -1200,7 +1200,7 @@ const SettingsPage = ({ userSettings, onUpdateSettings, onDemoAccess }) => {
           {demoSuccess ? (
             <div className="demo-success" data-testid="demo-success">
               <Check className="w-5 h-5 text-green-400" />
-              <span>Demo access activated! Refresh the page to see changes.</span>
+              <span>{userSettings?.is_admin ? "Admin access activated! Permanent premium access granted." : "Demo access activated! Refresh the page to see changes."}</span>
             </div>
           ) : (
             <div className="demo-form">
@@ -1229,7 +1229,7 @@ const SettingsPage = ({ userSettings, onUpdateSettings, onDemoAccess }) => {
           )}
           
           <p className="demo-hint">
-            Hint: The demo code is <code>NORDIC2026</code>
+            Admin codes: <code>ADMIN2026</code> or <code>MASTERKEY</code> (permanent access)
           </p>
         </div>
       )}

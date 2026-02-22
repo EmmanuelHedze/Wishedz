@@ -1433,8 +1433,14 @@ const AppContent = () => {
       device_id: deviceId,
       access_code: code
     });
-    setUserSettings({ ...userSettings, is_premium: true, premium_package: "demo" });
-    return response.data;
+    const data = response.data;
+    setUserSettings({ 
+      ...userSettings, 
+      is_premium: true, 
+      premium_package: data.premium_package,
+      is_admin: data.is_admin 
+    });
+    return data;
   };
 
   const handleShare = (station) => {
@@ -1442,9 +1448,39 @@ const AppContent = () => {
     setShowShare(true);
   };
 
+  // TV Mode View
+  if (viewMode === "tv") {
+    return (
+      <TvMode
+        stations={stations}
+        currentStation={currentStation}
+        isPlaying={isPlaying}
+        onPlay={handlePlay}
+        onPlayPause={() => setIsPlaying(!isPlaying)}
+        volume={volume}
+        onVolumeChange={setVolume}
+        favorites={favorites}
+        onToggleFavorite={handleToggleFavorite}
+        onExitTvMode={() => handleViewModeChange("standard")}
+        userSettings={userSettings}
+      />
+    );
+  }
+
+  // Standard View
   return (
     <div className="app-container">
       <Sidebar currentPage={currentPage} onNavigate={handleNavigate} />
+      
+      {/* TV Mode Toggle Button */}
+      <button 
+        className="tv-mode-toggle"
+        onClick={() => handleViewModeChange("tv")}
+        data-testid="enter-tv-mode"
+      >
+        <Tv className="w-5 h-5" />
+        <span>TV Mode</span>
+      </button>
       
       <main className="main-content">
         <Routes>

@@ -538,11 +538,18 @@ const BrowsePage = ({ onPlay, currentStation, isPlaying, favorites, onToggleFavo
           data-testid="country-filter"
         >
           <option value="">All Countries</option>
-          {countries.map((c) => (
-            <option key={c.name} value={c.iso_3166_1}>
-              {c.name} ({c.stationcount})
-            </option>
-          ))}
+          <optgroup label="Featured Countries">
+            {FEATURED_COUNTRIES.map((c) => (
+              <option key={c.code} value={c.code}>{c.name}</option>
+            ))}
+          </optgroup>
+          <optgroup label="All Countries">
+            {countries.map((c) => (
+              <option key={c.name} value={c.iso_3166_1}>
+                {c.name} ({c.stationcount})
+              </option>
+            ))}
+          </optgroup>
         </select>
 
         <select

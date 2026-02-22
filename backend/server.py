@@ -69,6 +69,12 @@ FEATURED_COUNTRIES = NORDIC_COUNTRIES + AFRICAN_COUNTRIES
 # Demo access code for testing premium features
 DEMO_ACCESS_CODE = "NORDIC2026"
 
+# Admin credentials for permanent premium access across all products
+ADMIN_CREDENTIALS = {
+    "admin_codes": ["ADMIN2026", "NORDIC2026", "MASTERKEY"],
+    "admin_emails": ["admin@nordicstream.com", "test@emergent.sh"]
+}
+
 # Pydantic Models
 class Station(BaseModel):
     stationuuid: str

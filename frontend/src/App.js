@@ -194,6 +194,249 @@ const AudioPlayer = ({ station, isPlaying, onPlayPause, volume, onVolumeChange, 
   );
 };
 
+// TV/Tube Mode Component - Immersive Streaming Interface
+const TvMode = ({ 
+  stations, 
+  currentStation, 
+  isPlaying, 
+  onPlay, 
+  onPlayPause, 
+  volume, 
+  onVolumeChange,
+  favorites,
+  onToggleFavorite,
+  onExitTvMode,
+  userSettings 
+}) => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [showControls, setShowControls] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const audioRef = useRef(null);
+  const controlsTimeout = useRef(null);
+  const containerRef = useRef(null);
+
+  // Filter to featured regions (Nordic + African)
+  const featuredStations = stations.filter(s => 
+    ["IS", "NO", "SE", "DK", "FI", "FO", "GL", "GH", "NG", "KE", "ZA"].includes(s.countrycode)
+  );
+  const displayStations = featuredStations.length > 0 ? featuredStations : stations.slice(0, 20);
+
+  useEffect(() => {
+    if (currentStation) {
+      const idx = displayStations.findIndex(s => s.stationuuid === currentStation.stationuuid);
+      if (idx !== -1) setCurrentIndex(idx);
+    }
+  }, [currentStation, displayStations]);
+
+  useEffect(() => {
+    if (audioRef.current && displayStations[currentIndex]) {
+      const station = displayStations[currentIndex];
+      audioRef.current.src = station.url_resolved || station.url;
+      if (isPlaying) {
+        audioRef.current.play().catch(e => console.log("Playback failed:", e));
+      }
+    }
+  }, [currentIndex, displayStations, isPlaying]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = volume / 100;
+    }
+  }, [volume]);
+
+  const handleMouseMove = () => {
+    setShowControls(true);
+    if (controlsTimeout.current) clearTimeout(controlsTimeout.current);
+    controlsTimeout.current = setTimeout(() => setShowControls(false), 3000);
+  };
+
+  const handlePrev = () => {
+    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : displayStations.length - 1));
+  };
+
+  const handleNext = () => {
+    setCurrentIndex((prev) => (prev < displayStations.length - 1 ? prev + 1 : 0));
+  };
+
+  const handleStationClick = (index) => {
+    setCurrentIndex(index);
+    onPlay(displayStations[index]);
+  };
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      containerRef.current?.requestFullscreen();
+      setIsFullscreen(true);
+    } else {
+      document.exitFullscreen();
+      setIsFullscreen(false);
+    }
+  };
+
+  const activeStation = displayStations[currentIndex];
+  const isFavorite = activeStation && favorites.some(f => f.station_id === activeStation.stationuuid);
+
+  return (
+    <div 
+      ref={containerRef}
+      className="tv-mode" 
+      onMouseMove={handleMouseMove}
+      data-testid="tv-mode"
+    >
+      <audio ref={audioRef} />
+      
+      {/* Background Visualization */}
+      <div className="tv-background">
+        {activeStation?.favicon ? (
+          <img src={activeStation.favicon} alt="" className="tv-bg-image" />
+        ) : (
+          <div className="tv-bg-gradient" />
+        )}
+        <div className="tv-bg-overlay" />
+      </div>
+
+      {/* Admin Badge */}
+      {userSettings?.is_admin && (
+        <div className="admin-badge" data-testid="admin-badge">
+          <Shield className="w-4 h-4" />
+          <span>Admin Access</span>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="tv-content">
+        {/* Now Playing */}
+        <motion.div 
+          className="tv-now-playing"
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          key={activeStation?.stationuuid}
+        >
+          <div className="tv-station-artwork">
+            {activeStation?.favicon ? (
+              <img src={activeStation.favicon} alt="" />
+            ) : (
+              <div className="tv-artwork-placeholder">
+                <Tv className="w-20 h-20" />
+              </div>
+            )}
+            {isPlaying && (
+              <div className="tv-visualizer">
+                {[...Array(12)].map((_, i) => (
+                  <div key={i} className="tv-bar" style={{ animationDelay: `${i * 0.05}s` }} />
+                ))}
+              </div>
+            )}
+          </div>
+          
+          <div className="tv-station-info">
+            <h1 className="tv-station-name">{activeStation?.name || "Select a Station"}</h1>
+            <p className="tv-station-meta">
+              {activeStation?.country && <span className="tv-country">{activeStation.country}</span>}
+              {activeStation?.language && <span className="tv-language">{activeStation.language}</span>}
+            </p>
+            {activeStation?.tags && (
+              <div className="tv-tags">
+                {activeStation.tags.split(",").slice(0, 3).map((tag, i) => (
+                  <span key={i} className="tv-tag">{tag.trim()}</span>
+                ))}
+              </div>
+            )}
+          </div>
+        </motion.div>
+
+        {/* Channel List */}
+        <div className="tv-channel-list">
+          <h3>Channels</h3>
+          <div className="tv-channels">
+            {displayStations.slice(0, 12).map((station, idx) => (
+              <button
+                key={station.stationuuid}
+                className={`tv-channel ${idx === currentIndex ? "active" : ""}`}
+                onClick={() => handleStationClick(idx)}
+                data-testid={`tv-channel-${idx}`}
+              >
+                <span className="tv-channel-num">{String(idx + 1).padStart(2, "0")}</span>
+                <span className="tv-channel-name">{station.name}</span>
+                {station.countrycode && (
+                  <span className="tv-channel-flag">{station.countrycode}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Controls Overlay */}
+      <motion.div 
+        className={`tv-controls ${showControls ? "visible" : ""}`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: showControls ? 1 : 0 }}
+      >
+        {/* Top Bar */}
+        <div className="tv-top-bar">
+          <button onClick={onExitTvMode} className="tv-exit-btn" data-testid="exit-tv-mode">
+            <Layout className="w-5 h-5" />
+            <span>Exit TV Mode</span>
+          </button>
+          
+          <div className="tv-logo">
+            <Sparkles className="w-6 h-6 text-primary" />
+            <span>Nordic Stream TV</span>
+          </div>
+
+          <button onClick={toggleFullscreen} className="tv-fullscreen-btn">
+            {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
+          </button>
+        </div>
+
+        {/* Bottom Controls */}
+        <div className="tv-bottom-controls">
+          <button onClick={handlePrev} className="tv-nav-btn">
+            <SkipBack className="w-6 h-6" />
+          </button>
+          
+          <button 
+            onClick={() => {
+              if (activeStation) {
+                onPlay(activeStation);
+                onPlayPause();
+              }
+            }}
+            className="tv-play-btn"
+            data-testid="tv-play-btn"
+          >
+            {isPlaying ? <Pause className="w-10 h-10" /> : <Play className="w-10 h-10 ml-1" />}
+          </button>
+          
+          <button onClick={handleNext} className="tv-nav-btn">
+            <SkipForward className="w-6 h-6" />
+          </button>
+
+          <div className="tv-volume">
+            <Volume2 className="w-5 h-5" />
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={volume}
+              onChange={(e) => onVolumeChange(parseInt(e.target.value))}
+              className="tv-volume-slider"
+            />
+          </div>
+
+          <button 
+            onClick={() => activeStation && onToggleFavorite(activeStation)}
+            className={`tv-fav-btn ${isFavorite ? "active" : ""}`}
+          >
+            <Heart className={`w-5 h-5 ${isFavorite ? "fill-current" : ""}`} />
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
 // Share Modal Component
 const ShareModal = ({ isOpen, onClose, station }) => {
   const [copied, setCopied] = useState(false);

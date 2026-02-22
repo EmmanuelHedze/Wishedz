@@ -60,6 +60,15 @@ LANGUAGES = {
 # Country codes for Nordic region
 NORDIC_COUNTRIES = ["IS", "GL", "FO", "SE", "DK", "NO", "FI"]
 
+# Featured African countries
+AFRICAN_COUNTRIES = ["GH", "NG", "KE", "ZA"]
+
+# All featured countries
+FEATURED_COUNTRIES = NORDIC_COUNTRIES + AFRICAN_COUNTRIES
+
+# Demo access code for testing premium features
+DEMO_ACCESS_CODE = "NORDIC2026"
+
 # Pydantic Models
 class Station(BaseModel):
     stationuuid: str

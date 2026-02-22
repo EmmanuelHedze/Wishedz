@@ -360,6 +360,44 @@ async def remove_favorite(device_id: str, station_id: str):
     )
     return {"success": True}
 
+# Demo Access endpoint
+class DemoAccessRequest(BaseModel):
+    device_id: str
+    access_code: str
+
+@api_router.post("/demo-access")
+async def activate_demo_access(request: DemoAccessRequest):
+    """Activate demo/free tier access for testing premium features"""
+    if request.access_code.upper() != DEMO_ACCESS_CODE:
+        raise HTTPException(status_code=400, detail="Invalid access code")
+    
+    # Grant premium access
+    await db.user_settings.update_one(
+        {"device_id": request.device_id},
+        {"$set": {
+            "is_premium": True,
+            "premium_package": "demo",
+            "demo_activated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        upsert=True
+    )
+    
+    return {
+        "success": True,
+        "message": "Demo access activated! Enjoy all premium features.",
+        "premium_package": "demo"
+    }
+
+@api_router.post("/demo-access/deactivate/{device_id}")
+async def deactivate_demo_access(device_id: str):
+    """Deactivate demo access"""
+    await db.user_settings.update_one(
+        {"device_id": device_id},
+        {"$set": {"is_premium": False, "premium_package": None}}
+    )
+    return {"success": True, "message": "Demo access deactivated"}
+    return {"success": True}
+
 # Payment endpoints
 @api_router.get("/packages")
 async def get_premium_packages():

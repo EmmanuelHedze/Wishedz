@@ -1247,6 +1247,7 @@ const AppContent = () => {
               <SettingsPage 
                 userSettings={userSettings}
                 onUpdateSettings={handleUpdateSettings}
+                onDemoAccess={handleDemoAccess}
               />
             } 
           />

@@ -33,6 +33,19 @@ const LANGUAGES = {
   no: "Norwegian"
 };
 
+// Featured countries for quick filtering
+const FEATURED_COUNTRIES = [
+  { code: "IS", name: "Iceland" },
+  { code: "NO", name: "Norway" },
+  { code: "SE", name: "Sweden" },
+  { code: "DK", name: "Denmark" },
+  { code: "FI", name: "Finland" },
+  { code: "GH", name: "Ghana" },
+  { code: "NG", name: "Nigeria" },
+  { code: "KE", name: "Kenya" },
+  { code: "ZA", name: "South Africa" }
+];
+
 // Sidebar Navigation
 const Sidebar = ({ currentPage, onNavigate }) => {
   const navItems = [

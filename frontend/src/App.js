@@ -1340,8 +1340,15 @@ const AppContent = () => {
   const [showTranslation, setShowTranslation] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [shareStation, setShareStation] = useState(null);
+  const [viewMode, setViewMode] = useState(getDefaultViewMode()); // "tv" or "standard"
 
   const deviceId = getDeviceId();
+
+  // Save view mode preference
+  const handleViewModeChange = (mode) => {
+    setViewMode(mode);
+    localStorage.setItem("nordic_view_mode", mode);
+  };
 
   // Determine current page from URL
   useEffect(() => {

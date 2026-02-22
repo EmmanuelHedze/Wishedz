@@ -8,11 +8,18 @@ import {
   Volume2, VolumeX, Search, ChevronRight, Star, Sparkles,
   Headphones, Music, Zap, Crown, Check, ArrowRight, Home as HomeIcon,
   RefreshCw, X, Share2, Copy, Twitter, Facebook, Link2, MessageCircle,
-  Key, Gift
+  Key, Gift, Monitor, Layout, SkipBack, SkipForward, Maximize, Minimize,
+  Shield
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
+
+// Check if TV mode should be default (stored preference or first visit)
+const getDefaultViewMode = () => {
+  const stored = localStorage.getItem("nordic_view_mode");
+  return stored || "tv"; // Default to TV mode
+};
 
 // Generate a unique device ID
 const getDeviceId = () => {
